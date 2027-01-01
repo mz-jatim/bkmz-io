@@ -13,7 +13,7 @@ import logoMz from "./assets/logo-mz-transparan-256.png";
 import { api as client } from "./api";
 
 /* Data Al-Quran & jadwal diambil server aplikasi dari API gratis EQuran.id */
-const client = createClient(api);
+
 
 /* ---------- lambang sementara (tanpa file logo) ---------- */
 function StarMark({ size = 44, light = false }: { size?: number; light?: boolean }) {
