@@ -8,7 +8,16 @@ async function ambilJson(url: string) {
   if (!r.ok) throw new Error("HTTP " + r.status);
   return r.json();
 }
+async function gas(params: Record<string, string>) {
+  const j = await ambilJson(GAS_URL + "?" + new URLSearchParams(params));
+  if (!j.ok) throw new Error(j.error || "GAS error");
+  return j.data;
+}
 export const api = {
+  listMzGas: () => gas({ action: "listMZ" }),
+  listMZ: () => gas({ action: "listMZ" }),
+  getMzGas: ({ mzId }: { mzId: string }) => gas({ action: "getMZ", mzId }),
+  getMZ: ({ mzId }: { mzId: string }) => gas({ action: "getMZ", mzId }),
   async listSurat() {
     const j = await ambilJson("https://equran.id/api/v2/surat");
     return (j.data as any[]).map((s) => ({ no: s.nomor, nama: s.namaLatin, arab: s.nama, arti: s.arti, ayat: s.jumlahAyat, turun: s.tempatTurun }));
