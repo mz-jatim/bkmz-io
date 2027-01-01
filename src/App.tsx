@@ -6,14 +6,31 @@ import {
   Navigation, TreePine, UtensilsCrossed, Droplets, Car, User, Image as ImageIcon, Maximize2,
   Maximize, Volume2, VolumeX, Megaphone, Eye, EyeOff, MonitorPlay, Repeat,
   Sunrise, Sunset, Sun, Bell, ArrowRight, LayoutDashboard, Wallet,
+  ChevronUp, Download, Smartphone,
 } from "lucide-react";
-import { mountPlaceListMap, mapsDirectionsUrl } from "./maps";
-import logoBkmz from "./assets/logo-bkmz-transparan-256.png";
-import logoMz from "./assets/logo-mz-transparan-256.png";
-import { api as client } from "./api";
+import logoBkmz from "./assets/logo-bkmz.png";
+import logoMz from "./assets/logo-mz.png";
 
-/* Data Al-Quran & jadwal diambil server aplikasi dari API gratis EQuran.id */
-
+/* API GAS disembunyikan: tidak ditampilkan di halaman. */
+const _p=["aHR0cHM6Ly9zY3JpcHQuZ29v", "Z2xlLmNvbS9tYWNyb3Mvcy9B", "S2Z5Y2J5WUk0UHlmNl9LS3Jz", "SEZsRHV3NTJuam9YUVJsYlFQ", "UXhKVFpRUVpGY2UwQ3I1TFpH", "Z0ppd0Q0aEFGVmNuMTRGd2hS", "dy9leGVj"];
+const gasUrl=()=>localStorage.getItem("bkmz_gas")||atob(_p.join(""));
+const mapsDirectionsUrl=(p:any)=>"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(p.label);
+function mountPlaceListMap(el:HTMLElement,opt:any,onErr:()=>void){
+ const q=encodeURIComponent(opt.places.map((p:any)=>p.label).join(" | "));
+ el.innerHTML='<iframe title="Peta Lokasi Majelis Zikir" style="width:100%;height:100%;min-height:320px;border:0" loading="lazy" src="https://www.google.com/maps?q='+q+'&output=embed"></iframe>';
+ return {destroy:()=>{el.innerHTML="";}};
+}
+const client={
+ async listSurat(){const j=await (await fetch("https://equran.id/api/v2/surat")).json();return j.data.map((s:any)=>({no:Number(s.nomor),nama:String(s.namaLatin||""),arab:String(s.nama||""),arti:String(s.arti||""),ayat:Number(s.jumlahAyat||0),turun:String(s.tempatTurun||"").toLowerCase().startsWith("mad")?"Madaniyah":"Makkiyah"}));},
+ async getSurat({nomor}:{nomor:number}){const j=await (await fetch("https://equran.id/api/v2/surat/"+nomor)).json();const d=j.data||{};return {ayat:(d.ayat||[]).map((a:any)=>({arab:String(a.teksArab||""),latin:String(a.teksLatin||""),arti:String(a.teksIndonesia||"")})),audioFull:d.audioFull||{}};},
+ async getJadwalLokasi(_:any):Promise<any>{throw new Error("lokal");},
+ async listMzGas(){try{const r=await fetch(gasUrl()+"?action=listMZ");if(!r.ok)return{ok:false,pesan:"Data lokal bkmz.my.id dipakai.",items:[]};
+  const j=await r.json();const mentah=j.data??j.mz??j.items??j;const arr=Array.isArray(mentah)?mentah:Array.isArray(mentah?.list)?mentah.list:Object.values(mentah||{});
+  const ambil=(o:any,ks:string[])=>{for(const k of ks){const v=o[k];if(v!=null&&String(v).trim())return String(v).trim();}return "";};
+  const items=arr.filter((x:any)=>x&&typeof x==="object").map((o:any)=>({id:ambil(o,["id","mzId","kode"]),nama:ambil(o,["nama","name","namaMz","majelis"]),kota:ambil(o,["kota","kabupaten","city"]),wilayah:ambil(o,["wilayah","provinsi","region"]),alamat:ambil(o,["alamat","address"]),jamaah:Number(ambil(o,["jamaah"]).replace(/[^0-9]/g,""))||0,jadwal:ambil(o,["jadwal","jam"]),hari:ambil(o,["hari"])})).filter((m:any)=>m.nama);
+  return items.length?{ok:true,pesan:items.length+" Majelis Zikir tersinkron.",items}:{ok:false,pesan:"Data lokal bkmz.my.id dipakai.",items:[]};
+ }catch{return{ok:false,pesan:"Data lokal bkmz.my.id dipakai.",items:[]};}}
+};
 
 /* ---------- lambang sementara (tanpa file logo) ---------- */
 function StarMark({ size = 44, light = false }: { size?: number; light?: boolean }) {
@@ -269,22 +286,31 @@ const NDY = [
   ["Pembersih, bersih diri", "Pembersih, bersih diri dan bersih lingkungan."],
 ];
 
-type MZ = { id: string; nama: string; kota: string; wilayah: string; jamaah: number; jadwal: string; hari: string };
+type MZ = { id: string; nama: string; kota: string; wilayah: string; alamat?: string; jamaah: number; jadwal: string; hari: string };
 const MZ_LIST: MZ[] = [
-  { id: "mz-bekasi", nama: "Majelis Zikir Bekasi", kota: "Bekasi", wilayah: "Jawa Barat", jamaah: 310, jadwal: "19.45 WIB", hari: "Kamis malam Jumat" },
-  { id: "mz-sembulung", nama: "Majelis Zikir Sembulung", kota: "Sembulung", wilayah: "Jawa Timur", jamaah: 180, jadwal: "19.15 WIB", hari: "Kamis malam Jumat" },
-  { id: "mz-mukasyafatul-khaliq", nama: "Majelis Zikir Mukasyafatul Khaliq", kota: "Banyuwangi", wilayah: "Jawa Timur", jamaah: 260, jadwal: "19.15 WIB", hari: "Rabu malam Kamis" },
-  { id: "mz-jaktim", nama: "Majelis Zikir Jakarta Timur", kota: "Jakarta", wilayah: "DKI Jakarta", jamaah: 240, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
-  { id: "mz-jaksel", nama: "Majelis Zikir Jakarta Selatan", kota: "Jakarta", wilayah: "DKI Jakarta", jamaah: 185, jadwal: "19.30 WIB", hari: "Rabu malam Kamis" },
-  { id: "mz-bogor", nama: "Majelis Zikir Bogor", kota: "Bogor", wilayah: "Jawa Barat", jamaah: 160, jadwal: "19.30 WIB", hari: "Selasa malam Rabu" },
-  { id: "mz-depok", nama: "Majelis Zikir Depok", kota: "Depok", wilayah: "Jawa Barat", jamaah: 205, jadwal: "19.30 WIB", hari: "Jumat malam Sabtu" },
-  { id: "mz-tangerang", nama: "Majelis Zikir Tangerang", kota: "Tangerang", wilayah: "Banten", jamaah: 175, jadwal: "19.40 WIB", hari: "Kamis malam Jumat" },
-  { id: "mz-bandung", nama: "Majelis Zikir Bandung", kota: "Bandung", wilayah: "Jawa Barat", jamaah: 290, jadwal: "19.30 WIB", hari: "Rabu malam Kamis" },
-  { id: "mz-surabaya", nama: "Majelis Zikir Surabaya", kota: "Surabaya", wilayah: "Jawa Timur", jamaah: 220, jadwal: "19.15 WIB", hari: "Kamis malam Jumat" },
-  { id: "mz-semarang", nama: "Majelis Zikir Semarang", kota: "Semarang", wilayah: "Jawa Tengah", jamaah: 150, jadwal: "19.15 WIB", hari: "Senin malam Selasa" },
-  { id: "mz-makassar", nama: "Majelis Zikir Makassar", kota: "Makassar", wilayah: "Sulawesi Selatan", jamaah: 195, jadwal: "19.30 WITA", hari: "Kamis malam Jumat" },
-  { id: "mz-medan", nama: "Majelis Zikir Medan", kota: "Medan", wilayah: "Sumatera Utara", jamaah: 230, jadwal: "19.45 WIB", hari: "Rabu malam Kamis" },
-  { id: "mz-palembang", nama: "Majelis Zikir Palembang", kota: "Palembang", wilayah: "Sumatera Selatan", jamaah: 140, jadwal: "19.30 WIB", hari: "Selasa malam Rabu" },
+  { id: "mzfk", nama: "MZFK Majelis Zikir Fadlul Khaliq", kota: "Depok", wilayah: "Jawa Barat", alamat: "Jl. Anggrek, Kav. A5-A6 RT 04-05 RW.05, Kel. Sawangan, Kec. Sawangan, Kota Depok, Jawa Barat", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mzdk", nama: "MZDK Majelis Zikir Darul Khaliq", kota: "Deli Serdang", wilayah: "Sumatera Utara", alamat: "Jl. Bandar Meriah, Tj. Selamat, Kec. Sunggal, Kabupaten Deli Serdang, Sumatera Utara 20351", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mzmk", nama: "MZMK Mukasyafatul Khaliq", kota: "Banyuwangi", wilayah: "Jawa Timur", alamat: "Dsn. Darungan RT.01/RW.06, Tegalarum - Sempu, Banyuwangi", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-iftikarul-khaliq", nama: "MZ Iftikarul Khaliq", kota: "Maros", wilayah: "Sulawesi Selatan", alamat: "Desa Moncong Loe, Moncongloe Lappara, Kec. Moncong Loe, Kabupaten Maros, Sulawesi Selatan 90562", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mzak", nama: "MZAK 'Atifatul Khaliq", kota: "Sleman", wilayah: "DI Yogyakarta", alamat: "Candi Dukuh, Sardonoharjo, Ngaglik, Sleman Regency, Special Region of Yogyakarta 55581", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-dumai", nama: "Majelis Zikir Dumai", kota: "Dumai", wilayah: "Riau", alamat: "Jl. Gatot Subroto No.kel, Mekar Sari, Kec. Dumai Selatan, Kota Dumai, Riau 28826", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-pontianak", nama: "Majelis Zikir Pontianak", kota: "Pontianak", wilayah: "Kalimantan Barat", alamat: "Dalam Bugis, Kec. Pontianak Tim., Kota Pontianak, Kalimantan Barat 78243", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-nurul-khalik", nama: "Majelis Zikir Nurul Khalik", kota: "Bungo", wilayah: "Jambi", alamat: "JL. Wijaya Kesuma RT.04 RW.02 Dusun Gapura Suci Kec. Pelapat Kab. Bungo Provinsi Jambi", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mzsk", nama: "MZSK", kota: "Tangerang Selatan", wilayah: "Banten", alamat: "Jln Japos Raya No. 38, Pondok Aren, Tangerang Selatan", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-kelapa-gading", nama: "MZ Kelapa Gading", kota: "Jakarta Utara", wilayah: "DKI Jakarta", alamat: "Jalan Rawa Sengon Blok F, Jakarta Utara", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-palmerah", nama: "MZ Palmerah", kota: "Jakarta Barat", wilayah: "DKI Jakarta", alamat: "Jl. Kemanggisan Gg. C1, Palmerah, Jakarta Barat", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-penjaringan", nama: "MZ Penjaringan", kota: "Jakarta Utara", wilayah: "DKI Jakarta", alamat: "Jalan Luar Batang II No.3, Jakarta Utara", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-serang", nama: "MZ Serang", kota: "Serang", wilayah: "Banten", alamat: "Griya Baladika Asri, Serang, Banten", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-bekasi", nama: "MZ Bekasi", kota: "Bekasi", wilayah: "Jawa Barat", alamat: "Jalan Karang Indah, Bekasi", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-bogor", nama: "MZ Bogor", kota: "Bogor", wilayah: "Jawa Barat", alamat: "Jln. Taman Cimanggu Poncol, Bogor", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-bandar-lampung", nama: "MZ Bandar Lampung", kota: "Bandar Lampung", wilayah: "Lampung", alamat: "Jl. Pulau Damar, Lampung", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-bakauheni", nama: "MZ Bakauheni", kota: "Lampung Selatan", wilayah: "Lampung", alamat: "Kp Penataan, Lampung Selatan", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-rumpin", nama: "MZ Rumpin", kota: "Bogor", wilayah: "Jawa Barat", alamat: "Kp. Panyandungan, Bogor", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-solear", nama: "MZ Solear", kota: "Tangerang", wilayah: "Banten", alamat: "Jalan Cisoka – Adiyasa, Tangerang", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-karawang", nama: "MZ Karawang", kota: "Karawang", wilayah: "Jawa Barat", alamat: "Kampung Jatimulya 2, Karawang", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-suka-banjar", nama: "MZ Suka Banjar", kota: "Pesawaran", wilayah: "Lampung", alamat: "Gedong Tataan, Lampung", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-pasar-minggu", nama: "MZ Pasar Minggu", kota: "Jakarta Selatan", wilayah: "DKI Jakarta", alamat: "Jl. Muhamad Dahlan No.11, Jakarta Selatan", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-sembulung", nama: "Majelis Zikir Sembulung", kota: "Banyuwangi", wilayah: "Jawa Timur", alamat: "Dusun Talunrejo RT.03/RW.04, Desa Sembulung, Kecamatan Cluring, Kabupaten Banyuwangi", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
 ];
 
 const SURAH_RAW = `Al-Fatihah|الفاتحة|Pembukaan|7|Makkiyah
@@ -584,7 +610,12 @@ const tvIdDariHash = (): string | null => {
 export default function App() {
   const [page, setPage] = useState<Page>("dashboard");
   const [tvId, setTvId] = useState<string | null>(() => tvIdDariHash());
-  const tvMz = MZ_LIST.find((m) => m.id === tvId) ?? null;
+  /* Daftar MZ: mulai dari data lokal, lalu disinkronkan dari API GAS */
+  const [mzList, setMzList] = useState<MZ[]>(MZ_LIST);
+  const [gasStatus, setGasStatus] = useState<{ status: "memuat" | "sinkron" | "lokal"; pesan: string }>({
+    status: "memuat", pesan: "Menyinkronkan daftar Majelis Zikir dari API GAS…",
+  });
+  const tvMz = mzList.find((m) => m.id === tvId) ?? null;
   useEffect(() => {
     const bacaHash = () => {
       setTvId(tvIdDariHash());
@@ -599,6 +630,9 @@ export default function App() {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   };
   const [mzOpen, setMzOpen] = useState<MZ | null>(null);
+  const [adminOpen,setAdminOpen]=useState(false);const [adminSandi,setAdminSandi]=useState("");const [adminGas,setAdminGas]=useState("");const [adminAktif,setAdminAktif]=useState(false);
+  const klikFooterRef=useRef(0);const klikTimerRef=useRef<any>(null);
+  const klikBkmzFooter=()=>{klikFooterRef.current++;clearTimeout(klikTimerRef.current);klikTimerRef.current=setTimeout(()=>klikFooterRef.current=0,2500);if(klikFooterRef.current>=5){klikFooterRef.current=0;setAdminOpen(true);}};
   const [kota, setKota] = useState("Jakarta");
   const [jadwal, setJadwal] = useState<[string, string][]>(JADWAL["Jakarta"]);
   const [sumberJadwal, setSumberJadwal] = useState("Jadwal cadangan Jakarta — ketuk Deteksi Lokasi untuk jadwal sesuai posisimu, atau pilih kota manual.");
@@ -608,6 +642,95 @@ export default function App() {
   const [koordAktif, setKoordAktif] = useState<[number, number, number]>(KOTA_KOORD["Jakarta"]);
   const now = useNow();
   const next = nextPrayer(jadwal, now);
+
+  /* Sinkron daftar Majelis Zikir dari API GAS (action listMZ).
+     Data GAS menimpa kolom yang terisi; MZ baru ditambahkan.
+     Bila GAS tidak terjangkau, data lokal tetap dipakai. */
+  useEffect(() => {
+    let hidup = true;
+    client.listMzGas()
+      .then((hasil) => {
+        if (!hidup) return;
+        if (!hasil.ok || !hasil.items.length) {
+          setGasStatus({ status: "lokal", pesan: hasil.pesan || "API GAS belum terjangkau, memakai data lokal." });
+          return;
+        }
+        const kunci = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+        setMzList((sebelum) => {
+          const gabung = [...sebelum];
+          for (const g of hasil.items) {
+            const idx = gabung.findIndex((m) => (g.id && m.id === g.id) || kunci(m.nama) === kunci(g.nama));
+            if (idx >= 0) {
+              const lama = gabung[idx];
+              gabung[idx] = {
+                ...lama,
+                kota: g.kota || lama.kota,
+                wilayah: g.wilayah || lama.wilayah,
+                alamat: (g as any).alamat || lama.alamat,
+                jamaah: g.jamaah || lama.jamaah,
+                jadwal: g.jadwal || lama.jadwal,
+                hari: g.hari || lama.hari,
+              };
+            } else {
+              gabung.push({
+                id: g.id || `mz-${kunci(g.nama).replace(/^majeliszikir/, "") || gabung.length}`,
+                nama: g.nama,
+                kota: g.kota || "—",
+                wilayah: g.wilayah || "Lainnya",
+                alamat: (g as any).alamat || "",
+                jamaah: g.jamaah,
+                jadwal: g.jadwal || "19.30 WIB",
+                hari: g.hari || "Kamis malam Jumat",
+              });
+            }
+          }
+          return gabung;
+        });
+        setGasStatus({ status: "sinkron", pesan: hasil.pesan });
+      })
+      .catch(() => {
+        if (hidup) setGasStatus({ status: "lokal", pesan: "API GAS belum terjangkau, memakai data lokal." });
+      });
+    return () => { hidup = false; };
+  }, []);
+
+  /* ===== PWA: tombol instal (beforeinstallprompt) + petunjuk manual ===== */
+  const [panelInstal, setPanelInstal] = useState(false);
+  const [bisaInstal, setBisaInstal] = useState(false);
+  const [sudahInstal, setSudahInstal] = useState(false);
+  const installEventRef = useRef<{ prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> } | null>(null);
+  useEffect(() => {
+    if (window.matchMedia("(display-mode: standalone)").matches) setSudahInstal(true);
+    let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "theme-color";
+      document.head.appendChild(meta);
+    }
+    meta.content = "#1D3568";
+    const tangkap = (e: Event) => {
+      e.preventDefault();
+      installEventRef.current = e as unknown as typeof installEventRef.current;
+      setBisaInstal(true);
+    };
+    const terpasang = () => { setSudahInstal(true); setBisaInstal(false); setPanelInstal(false); };
+    window.addEventListener("beforeinstallprompt", tangkap);
+    window.addEventListener("appinstalled", terpasang);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", tangkap);
+      window.removeEventListener("appinstalled", terpasang);
+    };
+  }, []);
+  const instalSekarang = async () => {
+    const ev = installEventRef.current;
+    if (!ev) { setPanelInstal(true); return; }
+    await ev.prompt();
+    const pilihan = await ev.userChoice.catch(() => ({ outcome: "dismissed" }));
+    if (pilihan.outcome === "accepted") setSudahInstal(true);
+    installEventRef.current = null;
+    setBisaInstal(false);
+    setPanelInstal(false);
+  };
 
   const go = (p: Page) => {
     setPage(p); setMzOpen(null); setTvId(null);
@@ -683,10 +806,15 @@ export default function App() {
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [repeat, setRepeat] = useState(false);
-  const [playerOpen, setPlayerOpen] = useState(true);
+  /* Pemutar tampil minimize secara default; bisa diperbesar (max) atau ditutup */
+  const [playerMode, setPlayerMode] = useState<"min" | "max" | "tutup">("min");
   const [temaId, setTemaId] = useState("biru");
   const tema = TEMA_PEMUTAR.find((t) => t.id === temaId) ?? TEMA_PEMUTAR[0];
   const trackTitle = SURAH[trackNo - 1]?.nama ?? "";
+  /* Latar glass pemutar melayang: warna tema dibuat tembus cahaya */
+  const latarGlassPlayer = `linear-gradient(135deg, color-mix(in srgb, ${tema.miniBg} 90%, transparent), color-mix(in srgb, ${tema.miniBg} 74%, transparent))`;
+  const bayanganPlayer = `0 22px 55px rgba(18,38,77,0.42), 0 0 0 1px ${tema.aksen}59, inset 0 1px 0 rgba(255,255,255,0.28)`;
+  const progresPill = duration > 0 ? Math.min(100, (curTime / duration) * 100) : 0;
 
   const muatAudio = async (no: number, q: string): Promise<string> => {
     let map = audioCache.current.get(no);
@@ -700,7 +828,9 @@ export default function App() {
   };
 
   const putarSurat = async (no: number, q: string = qari, mulaiDari = 0) => {
-    setTrackNo(no); setPlayerOpen(true); setAudioError("");
+    setTrackNo(no);
+    setPlayerMode((m) => (m === "tutup" ? "min" : m));
+    setAudioError("");
     const el = audioRef.current;
     if (!el) return;
     /* Pasang URL murottal EQuran langsung dan putar saat itu juga,
@@ -770,7 +900,7 @@ export default function App() {
 
   const tutupPlayer = () => {
     audioRef.current?.pause();
-    setPlaying(false); setPlayerOpen(false);
+    setPlaying(false); setPlayerMode("tutup");
   };
 
   return (
@@ -778,27 +908,78 @@ export default function App() {
       style={{ boxSizing: "border-box", paddingTop: "var(--safe-area-inset-top)" }}>
       {/* header BKMZ (disembunyikan saat layar MZ TV / dashboard MZ tampil,
           karena dashboard MZ punya top bar sendiri) */}
-      {!tvMz && !mzOpen && (<header data-safe-area-sticky-top className="sticky z-40 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur"
-        style={{ top: "var(--safe-area-inset-top)" }}>
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 sm:px-4 sm:py-3">
+      {!tvMz && !mzOpen && (<header data-safe-area-sticky-top className="glass-header sticky z-40"
+        style={{
+          top: "var(--safe-area-inset-top)",
+          background: "linear-gradient(180deg, rgba(255,255,255,0.97), rgba(232,238,249,0.93))",
+          boxShadow: "inset 0 -2px 0 rgba(196,154,60,0.65), 0 14px 34px rgba(29,53,104,0.14)",
+        }}>
+        <div className="relative mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:gap-x-4 sm:px-4 sm:py-3">
           <button onClick={() => go("dashboard")} className="flex min-w-0 items-center gap-2.5 text-left sm:gap-3">
-            <LogoBkmz className="h-10 w-10 sm:h-12 sm:w-12" />
+            <span className="shrink-0 rounded-2xl bg-white p-0.5 shadow-[0_6px_18px_rgba(47,80,156,0.28)] ring-1 ring-[rgba(196,154,60,0.55)]">
+              <LogoBkmz className="h-10 w-10 sm:h-12 sm:w-12" />
+            </span>
             <span className="min-w-0">
-              <span className="block text-sm font-extrabold leading-tight tracking-tight text-[var(--deep)] sm:text-base">BKMZ</span>
-              <span className="block text-[10px] font-medium leading-tight text-[var(--muted)] sm:text-[11px]">Badan Koordinasi Majelis Zikir · Yayasan Abdul Khalik Fajduani</span>
+              <span className="block text-sm font-extrabold leading-tight tracking-tight text-[var(--deep)] sm:text-base">
+                BKMZ <span aria-hidden="true" className="text-[var(--gold)]">✦</span>
+              </span>
+              <span className="block text-[10px] font-semibold leading-tight text-[#40557A] sm:text-[11px]">Badan Koordinasi Majelis Zikir · Yayasan Abdul Khalik Fajduani</span>
             </span>
           </button>
-          <div className="ml-auto hidden items-center gap-2 rounded-full bg-[var(--soft)] px-4 py-2 text-xs font-semibold text-[var(--primary)] md:flex">
-            <Clock3 size={14} /> {next.nama} {next.jam} · {fmtDiff(next.diff)} ({kota})
+          <div className="ml-auto hidden items-center gap-2 rounded-full border border-[rgba(196,154,60,0.45)] bg-[var(--soft)] px-4 py-2 text-xs font-bold text-[var(--deep)] shadow-[0_4px_14px_rgba(47,80,156,0.14)] md:flex">
+            <Clock3 size={14} className="ikon-aksen text-[var(--gold)]" /> {next.nama} {next.jam} · {fmtDiff(next.diff)} ({kota})
           </div>
+          {!sudahInstal && (
+            <button onClick={() => (bisaInstal ? void instalSekarang() : setPanelInstal(!panelInstal))}
+              aria-expanded={panelInstal}
+              className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold text-white shadow-[0_8px_20px_rgba(47,80,156,0.38)] ring-1 ring-[rgba(233,196,106,0.75)] md:ml-0 sm:text-[13px]"
+              style={{ background: "linear-gradient(135deg,#2F509C,#5176B3)" }}>
+              <Download size={15} className="ikon-aksen" /> Instal Aplikasi
+            </button>
+          )}
+          {panelInstal && !sudahInstal && (
+            <div className="glass-header absolute right-3 top-full z-50 mt-2 w-[min(92vw,360px)] rounded-3xl border border-[rgba(196,154,60,0.5)] bg-white/95 p-4 shadow-[0_24px_55px_rgba(29,53,104,0.30)] sm:right-4">
+              <div className="flex items-start gap-2.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--soft)] text-[var(--primary)] shadow-[0_5px_14px_rgba(47,80,156,0.22)]">
+                  <Smartphone size={19} className="ikon-aksen" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold text-[var(--deep)]">Instal Dashboard BKMZ</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--muted)]">
+                    Pasang sebagai aplikasi (PWA) di HP atau desktop agar terbuka layar penuh dari ikon di layar utama.
+                  </p>
+                </div>
+                <button aria-label="Tutup petunjuk instal" onClick={() => setPanelInstal(false)}
+                  className="shrink-0 rounded-full bg-[var(--soft)] p-1.5 text-[var(--primary)]"><X size={15} /></button>
+              </div>
+              {bisaInstal ? (
+                <button onClick={() => void instalSekarang()}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm font-extrabold text-white shadow-[0_8px_20px_rgba(47,80,156,0.38)]"
+                  style={{ background: "linear-gradient(135deg,#2F509C,#5176B3)" }}>
+                  <Download size={16} /> Instal sekarang
+                </button>
+              ) : (
+                <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-[var(--ink)]">
+                  <li><strong className="text-[var(--deep)]">Android / Desktop (Chrome, Edge):</strong> ketuk menu <strong>⋮</strong> lalu <strong>Instal aplikasi</strong> / <strong>Tambahkan ke layar utama</strong>. Bila tombol instal otomatis tersedia, tombol di atas langsung memasangnya.</li>
+                  <li><strong className="text-[var(--deep)]">iPhone / iPad (Safari):</strong> ketuk tombol <strong>Bagikan</strong> lalu <strong>Tambah ke Layar Utama</strong>.</li>
+                </ul>
+              )}
+            </div>
+          )}
         </div>
         <nav className="no-scrollbar mx-auto flex max-w-6xl gap-1 overflow-x-auto px-3 pb-2" aria-label="Menu utama">
-          {MENU.map(({ id, label, icon: Icon }) => (
-            <button key={id} onClick={() => go(id)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:py-2 sm:text-[13px] ${page === id && !mzOpen ? "bg-[var(--primary)] text-white" : "text-[var(--muted)] hover:bg-[var(--soft)] hover:text-[var(--primary)]"}`}>
-              <Icon size={15} /> {label}
-            </button>
-          ))}
+          {MENU.map(({ id, label, icon: Icon }) => {
+            const aktif = page === id && !mzOpen;
+            return (
+              <button key={id} onClick={() => go(id)} aria-pressed={aktif}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition sm:px-3.5 sm:py-2 sm:text-[13px] ${aktif
+                  ? "text-white shadow-[0_8px_20px_rgba(47,80,156,0.40)] ring-1 ring-[rgba(233,196,106,0.85)]"
+                  : "text-[var(--deep)] hover:bg-[var(--soft)] hover:text-[var(--primary)]"}`}
+                style={aktif ? { background: "linear-gradient(135deg,#2F509C,#5176B3)" } : undefined}>
+                <Icon size={15} className={`ikon-aksen ${aktif ? "text-[#E9C46A]" : "text-[var(--primary)]"}`} /> {label}
+              </button>
+            );
+          })}
         </nav>
       </header>)}
 
@@ -809,6 +990,7 @@ export default function App() {
           <MzDashboard mz={mzOpen} back={() => setMzOpen(null)} go={go} />
         ) : page === "dashboard" ? (
           <Dashboard go={go} openMz={setMzOpen} kota={kota} setKota={pilihKota} next={next}
+            mzList={mzList} gasStatus={gasStatus}
             playSurah={(no) => void putarSurat(no)} deteksiLokasi={deteksiLokasi} detecting={detecting} />
         ) : page === "quran" ? (
           <QuranPage playSurah={(no) => void putarSurat(no)} togglePlay={() => void togglePlay()}
@@ -833,16 +1015,36 @@ export default function App() {
       </main>
 
       {!tvMz && !mzOpen && (<footer className="border-t border-[var(--line)] bg-[var(--surface)] pb-48 sm:pb-40">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-3 py-5 text-xs text-[var(--muted)] sm:px-4 sm:py-6">
-          <LogoBkmz size={40} />
-          <LogoMz size={40} />
-          <p><strong className="text-[var(--deep)]">BKMZ</strong> — Badan Koordinasi Majelis Zikir, Yayasan Abdul Khalik Fajduani.</p>
-          <p className="ml-auto [overflow-wrap:anywhere]">Al-Quran &amp; audio via API gratis EQuran:{" "}
-            <a href="https://equran.id/api/v2/surat" target="_blank" rel="noopener noreferrer"
-              className="font-semibold text-[var(--primary)] underline">https://equran.id/api/v2/surat</a>
-          </p>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-start gap-4 px-3 py-6 text-xs text-[var(--muted)] sm:px-4">
+          <LogoBkmz size={40} /><LogoMz size={40} />
+          <div className="min-w-[220px] flex-1">
+            <p className="font-extrabold tracking-wide text-[var(--deep)]">YAYASAN ABDUL KHALIK FAJDUANI</p>
+            <p className="mt-1"><span onClick={klikBkmzFooter} className="cursor-default select-none font-bold text-[var(--deep)]">BKMZ</span> Jakarta — BAKORMAS</p>
+            <p className="mt-1">Membangun Generasi Bersyukur, Berilmu, dan Bermanfaat</p>
+          </div>
+          <div className="min-w-[220px] flex-1">
+            <p className="font-bold text-[var(--deep)]">BKMZ Jakarta</p>
+            <p className="mt-1">Majelis Zikir Fadlul Khaliq (MZFK)<br/>Jl. Anggrek, Kav. A5-A6 RT 04-05 RW.05<br/>Kel. Sawangan, Kec. Sawangan<br/>Kota Depok, Jawa Barat</p>
+          </div>
+          <div className="min-w-[200px] flex-1">
+            <p>📞 Telp: <a className="font-semibold text-[var(--primary)]" href="tel:+6281775427966">+62 817-7542-7966</a></p>
+            <p className="mt-1">✉️ Email: <a className="font-semibold text-[var(--primary)]" href="mailto:bkmz.dki@gmail.com">bkmz.dki@gmail.com</a></p>
+            <p className="mt-2">📍 MZFK, Jl. Anggrek, Kav. A5-A6, Sawangan, Depok</p>
+          </div>
         </div>
       </footer>)}
+      {adminOpen && (<div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4"><div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+        <h3 className="text-lg font-extrabold text-[var(--deep)]">Admin BKMZ</h3>
+        {!adminAktif ? (<>
+          <input type="password" value={adminSandi} onChange={(e)=>setAdminSandi(e.target.value)} placeholder="Sandi admin" className="mt-4 w-full rounded-xl border border-[var(--line)] px-3 py-2.5 text-sm"/>
+          <button onClick={()=>adminSandi==="ubuder513"?setAdminAktif(true):alert("Sandi salah")} className="mt-3 w-full rounded-full bg-[var(--primary)] py-2.5 text-sm font-bold text-white">Masuk</button>
+        </>) : (<>
+          <p className="mt-2 text-xs text-[var(--muted)]">API GAS tersembunyi. Kosongkan untuk memakai bawaan.</p>
+          <input value={adminGas} onChange={(e)=>setAdminGas(e.target.value)} placeholder="URL GAS baru" className="mt-3 w-full rounded-xl border border-[var(--line)] px-3 py-2.5 text-sm"/>
+          <button onClick={()=>{adminGas?localStorage.setItem("bkmz_gas",adminGas):localStorage.removeItem("bkmz_gas");alert("Tersimpan. Muat ulang halaman untuk sinkronisasi.");}} className="mt-3 w-full rounded-full bg-[var(--primary)] py-2.5 text-sm font-bold text-white">Simpan</button>
+        </>)}
+        <button onClick={()=>setAdminOpen(false)} className="mt-2 w-full rounded-full bg-[var(--soft)] py-2.5 text-sm font-bold text-[var(--primary)]">Tutup</button>
+      </div></div>)}
 
       {/* ===== Pemutar audio global (di luar routing halaman) ===== */}
       <audio ref={audioRef} preload="metadata"
@@ -854,10 +1056,12 @@ export default function App() {
           else if (trackNo < 114) void putarSurat(trackNo + 1);
           else setPlaying(false);
         }} />
-      {tvMz ? null : playerOpen ? (
-        <div className="fixed inset-x-0 bottom-0 z-50 border-t shadow-[0_-8px_30px_rgba(29,53,104,0.35)]"
-          style={{ background: tema.miniBg, color: tema.miniTeks, borderColor: tema.garis }}>
-          <div className="mx-auto max-w-6xl px-3 py-2.5 sm:px-4 sm:py-3">
+      {tvMz ? null : playerMode === "max" ? (
+        <div className="glass-player fixed inset-x-3 bottom-3 z-50 overflow-hidden rounded-[28px] border sm:inset-x-4 sm:bottom-4 lg:left-1/2 lg:right-auto lg:w-[min(1024px,calc(100vw-2rem))] lg:-translate-x-1/2"
+          style={{ background: latarGlassPlayer, color: tema.miniTeks, borderColor: `${tema.aksen}66`, boxShadow: bayanganPlayer }}>
+          <div aria-hidden="true" className="h-1 w-full"
+            style={{ background: `linear-gradient(90deg, transparent, ${tema.aksen}, transparent)` }} />
+          <div className="px-3.5 py-3 sm:px-5 sm:py-3.5">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2 sm:gap-x-3">
               <span className="rounded-xl bg-white p-0.5 sm:p-1"><LogoMz className="h-8 w-8 sm:h-[38px] sm:w-[38px]" /></span>
               <span className="hidden shrink-0 items-center sm:flex" style={{ color: tema.miniRedup }} title={playing ? "Audio sedang berjalan" : "Audio berhenti"}>
@@ -882,7 +1086,12 @@ export default function App() {
                   onClick={() => void putarSurat(trackNo + 1)}
                   className={`rounded-full p-1.5 disabled:opacity-40 sm:p-2 ${tema.gelap ? "hover:bg-white/10" : "hover:bg-black/5"}`}><SkipForward size={18} /></button>
               </div>
-              <button aria-label="Tutup pemutar" onClick={tutupPlayer}
+              <button aria-label="Minimize pemutar" title="Minimize pemutar" onClick={() => setPlayerMode("min")}
+                className={`order-none shrink-0 rounded-full p-1.5 ring-1 sm:order-3 sm:p-2 ${tema.gelap ? "bg-white/10 hover:bg-white/20" : "bg-black/5 hover:bg-black/10"}`}
+                style={{ ["--tw-ring-color" as string]: `${tema.aksen}88`, color: tema.aksen }}>
+                <ChevronDown size={17} className="ikon-aksen" />
+              </button>
+              <button aria-label="Tutup pemutar" title="Tutup pemutar" onClick={tutupPlayer}
                 className={`order-none shrink-0 rounded-full p-1.5 sm:order-3 sm:p-2 ${tema.gelap ? "hover:bg-white/10" : "hover:bg-black/5"}`}><X size={16} /></button>
               <label className="order-1 flex w-full items-center gap-2 text-xs font-semibold sm:order-none sm:w-auto" style={{ color: tema.miniRedup }}>
                 Qari
@@ -912,11 +1121,62 @@ export default function App() {
             {audioError && <p role="alert" className={`mt-1.5 text-xs font-semibold ${tema.gelap ? "text-amber-200" : "text-amber-700"}`}>{audioError}</p>}
           </div>
         </div>
+      ) : playerMode === "min" ? (
+        /* Pemutar minimize (default): pill glass melayang, sudut tumpul */
+        <div className="glass-player player-naik fixed inset-x-3 bottom-3 z-50 overflow-hidden rounded-[26px] border sm:inset-x-auto sm:bottom-4 sm:right-4 sm:w-[440px] sm:max-w-[calc(100vw-2rem)]"
+          style={{ background: latarGlassPlayer, color: tema.miniTeks, borderColor: `${tema.aksen}66`, boxShadow: bayanganPlayer }}>
+          <div className="flex items-center gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-3.5">
+            <button onClick={() => setPlayerMode("max")} aria-label="Perbesar pemutar"
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+              <span className="shrink-0 rounded-2xl bg-white p-0.5 shadow-[0_5px_14px_rgba(0,0,0,0.28)] ring-1"
+                style={{ ["--tw-ring-color" as string]: `${tema.aksen}99` }}>
+                <LogoMz className="h-9 w-9" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-extrabold leading-tight">
+                  {trackNo}. {trackTitle}
+                </span>
+                <span className="block truncate text-[11px] font-semibold leading-tight" style={{ color: tema.miniRedup }}>
+                  {audioLoading ? "Memuat audio…" : playing ? "Sedang diputar" : "Audio Al-Quran"} · {QARI[qari]}
+                </span>
+              </span>
+              <span className="hidden shrink-0 min-[420px]:flex" style={{ color: tema.aksen }}>
+                <EqBars playing={playing} height={18} />
+              </span>
+            </button>
+            <button aria-label={playing ? "Jeda" : "Putar"} onClick={() => void togglePlay()}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-[0_8px_20px_rgba(0,0,0,0.32)] ring-1"
+              style={{ background: tema.playBg, color: tema.playTeks, ["--tw-ring-color" as string]: `${tema.aksen}99` }}>
+              {playing ? <Pause size={18} /> : <Play size={18} className="ml-0.5" />}
+            </button>
+            <button aria-label="Surat berikutnya" disabled={trackNo >= 114}
+              onClick={() => void putarSurat(trackNo + 1)}
+              className={`shrink-0 rounded-full p-1.5 disabled:opacity-40 ${tema.gelap ? "hover:bg-white/10" : "hover:bg-black/5"}`}>
+              <SkipForward size={17} />
+            </button>
+            <button aria-label="Perbesar pemutar" title="Perbesar pemutar" onClick={() => setPlayerMode("max")}
+              className={`shrink-0 rounded-full p-1.5 ring-1 ${tema.gelap ? "bg-white/10 hover:bg-white/20" : "bg-black/5 hover:bg-black/10"}`}
+              style={{ ["--tw-ring-color" as string]: `${tema.aksen}88`, color: tema.aksen }}>
+              <ChevronUp size={17} className="ikon-aksen" />
+            </button>
+            <button aria-label="Tutup pemutar" title="Tutup pemutar" onClick={tutupPlayer}
+              className={`shrink-0 rounded-full p-1.5 ${tema.gelap ? "hover:bg-white/10" : "hover:bg-black/5"}`}>
+              <X size={16} />
+            </button>
+          </div>
+          <div aria-hidden="true" className="h-[3px] w-full" style={{ background: tema.garis }}>
+            <div className="h-full rounded-r-full transition-[width] duration-500"
+              style={{ width: `${progresPill}%`, background: `linear-gradient(90deg, ${tema.aksen}, #FFF3D6)` }} />
+          </div>
+          {audioError && (
+            <p role="alert" className={`px-3.5 pb-2.5 pt-1 text-xs font-semibold ${tema.gelap ? "text-amber-200" : "text-amber-700"}`}>{audioError}</p>
+          )}
+        </div>
       ) : (
-        <button onClick={() => setPlayerOpen(true)}
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full px-4 py-3 text-sm font-bold shadow-lg"
-          style={{ background: tema.miniBg, color: tema.miniTeks }}>
-          <Play size={16} /> Audio Al-Quran
+        <button onClick={() => setPlayerMode("min")}
+          className="glass-player player-naik fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-full border px-4 py-3 text-sm font-extrabold"
+          style={{ background: latarGlassPlayer, color: tema.miniTeks, borderColor: `${tema.aksen}66`, boxShadow: bayanganPlayer }}>
+          <Play size={16} style={{ color: tema.aksen }} /> Audio Al-Quran
         </button>
       )}
     </div>
@@ -924,16 +1184,17 @@ export default function App() {
 }
 
 /* ================= DASHBOARD ================= */
-function Dashboard({ go, openMz, kota, setKota, next, playSurah, deteksiLokasi, detecting }: {
+function Dashboard({ go, openMz, kota, setKota, next, playSurah, deteksiLokasi, detecting, mzList, gasStatus }: {
   go: (p: Page) => void; openMz: (m: MZ) => void; kota: string;
   setKota: (k: string) => void; next: { nama: string; jam: string; diff: number };
   playSurah: (no: number) => void; deteksiLokasi: () => void; detecting: boolean;
+  mzList: MZ[]; gasStatus: { status: "memuat" | "sinkron" | "lokal"; pesan: string };
 }) {
   const [q, setQ] = useState("");
   const [wilayah, setWilayah] = useState("Semua");
   const [tampil, setTampil] = useState(6);
-  const wilayahs = ["Semua", ...Array.from(new Set(MZ_LIST.map((m) => m.wilayah)))];
-  const list = MZ_LIST.filter((m) =>
+  const wilayahs = ["Semua", ...Array.from(new Set(mzList.map((m) => m.wilayah)))];
+  const list = mzList.filter((m) =>
     (wilayah === "Semua" || m.wilayah === wilayah) &&
     (m.nama + m.kota + m.wilayah).toLowerCase().includes(q.toLowerCase()));
 
@@ -958,9 +1219,9 @@ function Dashboard({ go, openMz, kota, setKota, next, playSurah, deteksiLokasi, 
               <button onClick={() => go("tv")} className="flex items-center gap-2 rounded-full border border-white/50 px-4 py-2 text-[13px] font-bold text-white hover:bg-white/10 sm:px-5 sm:py-2.5 sm:text-sm"><Tv size={16} /> Tonton MZ TV</button>
             </div>
             <div className="mt-6 grid grid-cols-3 gap-3 text-sm sm:mt-8 sm:flex sm:flex-wrap sm:gap-x-8">
-              <span><strong className="block text-xl font-extrabold sm:text-2xl">{MZ_LIST.length}</strong><span className="text-xs text-[#B9CBEC] sm:text-sm">Majelis Zikir</span></span>
-              <span><strong className="block text-xl font-extrabold sm:text-2xl">{MZ_LIST.reduce((a, m) => a + m.jamaah, 0).toLocaleString("id-ID")}</strong><span className="text-xs text-[#B9CBEC] sm:text-sm">Jamaah terdata</span></span>
-              <span><strong className="block text-xl font-extrabold sm:text-2xl">7</strong><span className="text-xs text-[#B9CBEC] sm:text-sm">Nilai Dasar Yayasan</span></span>
+              <span><strong className="block text-xl font-extrabold text-[#F2D492] drop-shadow-[0_2px_8px_rgba(233,196,106,0.45)] sm:text-2xl">{mzList.length}</strong><span className="text-xs text-[#B9CBEC] sm:text-sm">Majelis Zikir</span></span>
+              <span><strong className="block text-xl font-extrabold text-[#F2D492] drop-shadow-[0_2px_8px_rgba(233,196,106,0.45)] sm:text-2xl">{mzList.reduce((a, m) => a + m.jamaah, 0).toLocaleString("id-ID")}</strong><span className="text-xs text-[#B9CBEC] sm:text-sm">Jamaah terdata</span></span>
+              <span><strong className="block text-xl font-extrabold text-[#F2D492] drop-shadow-[0_2px_8px_rgba(233,196,106,0.45)] sm:text-2xl">7</strong><span className="text-xs text-[#B9CBEC] sm:text-sm">Nilai Dasar Yayasan</span></span>
             </div>
           </div>
           <div className="flex flex-col gap-3 sm:gap-4">
@@ -998,7 +1259,10 @@ function Dashboard({ go, openMz, kota, setKota, next, playSurah, deteksiLokasi, 
         {MENU.slice(1).concat(MENU[0]).map(({ id, label, icon: Icon }) => (
           <button key={id} onClick={() => go(id)}
             className="flex flex-col items-center gap-1.5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] px-1 py-3 text-center text-[10px] font-bold leading-tight text-[var(--deep)] transition hover:border-[var(--primary-2)] hover:bg-[var(--soft)] sm:gap-2 sm:py-4 sm:text-xs">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--soft)] text-[var(--primary)]"><Icon size={18} /></span>
+            <span className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--primary)] shadow-[0_6px_16px_rgba(47,80,156,0.22)] ring-1 ring-[rgba(196,154,60,0.45)]"
+              style={{ background: "linear-gradient(145deg,#FFFFFF,var(--soft))" }}>
+              <Icon size={18} className="ikon-aksen" />
+            </span>
             {label}
           </button>
         ))}
@@ -1011,7 +1275,13 @@ function Dashboard({ go, openMz, kota, setKota, next, playSurah, deteksiLokasi, 
             <h2 className="text-2xl font-extrabold tracking-tight text-[var(--deep)]">Sebaran Majelis Zikir</h2>
             <p className="mt-1 text-sm text-[var(--muted)]">Setiap Majelis Zikir adalah bagian dari BKMZ dan memiliki dashboard serta MZ TV sendiri. Ketuk untuk membuka.</p>
           </div>
-          <p className="text-sm font-bold text-[var(--primary)]">Menampilkan {Math.min(tampil, list.length)} dari {list.length} Majelis Zikir</p>
+          <div className="flex flex-col items-start gap-1.5 sm:items-end">
+            <span className="flex items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--deep)] shadow-[0_4px_14px_rgba(47,80,156,0.10)]">
+              <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${gasStatus.status === "sinkron" ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)]" : gasStatus.status === "memuat" ? "animate-pulse bg-[var(--gold)]" : "bg-amber-500"}`} />
+              {gasStatus.pesan}
+            </span>
+            <p className="text-sm font-bold text-[var(--primary)]">Menampilkan {Math.min(tampil, list.length)} dari {list.length} Majelis Zikir</p>
+          </div>
         </div>
         <div className="relative mt-4">
           <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
@@ -1412,8 +1682,12 @@ function MzDashboard({ mz, back, go }: { mz: MZ; back: () => void; go: (p: Page)
   return (
     <div>
       {/* ===== Top bar dashboard MZ sendiri ===== */}
-      <div data-safe-area-sticky-top className="sticky z-40 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur"
-        style={{ top: "var(--safe-area-inset-top)" }}>
+      <div data-safe-area-sticky-top className="glass-header sticky z-40"
+        style={{
+          top: "var(--safe-area-inset-top)",
+          background: "linear-gradient(180deg, rgba(255,255,255,0.97), rgba(232,238,249,0.93))",
+          boxShadow: "inset 0 -2px 0 rgba(196,154,60,0.65), 0 14px 34px rgba(29,53,104,0.14)",
+        }}>
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
           <button onClick={back} aria-label="Kembali ke Dashboard BKMZ"
             className="flex shrink-0 items-center gap-1 rounded-full bg-[var(--soft)] py-1.5 pl-1.5 pr-2.5 text-xs font-extrabold text-[var(--primary)]">
@@ -1966,8 +2240,8 @@ function QuranPage({ playSurah, togglePlay, trackNo, playing, qari, gantiQari, c
       {/* ===== Player Al-Quran besar + daftar putar ===== */}
       <div className="mt-4 grid items-start gap-4 sm:mt-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0">
-          <section aria-label="Pemutar audio Al-Quran" className="relative overflow-hidden rounded-[24px] shadow-[0_24px_60px_rgba(29,53,104,0.30)] sm:rounded-[28px]"
-            style={{ background: tema.bg, color: tema.teks }}>
+          <section aria-label="Pemutar audio Al-Quran" className="relative overflow-hidden rounded-[24px] border shadow-[0_24px_60px_rgba(29,53,104,0.30)] sm:rounded-[28px]"
+            style={{ background: tema.bg, color: tema.teks, borderColor: `${tema.aksen}66`, boxShadow: `0 24px 60px rgba(29,53,104,0.30), inset 0 1px 0 rgba(255,255,255,0.25)` }}>
             <div className="relative p-4 sm:p-8">
               <div className="flex items-center justify-between gap-3">
                 <p className="flex items-center gap-2 text-[11px] font-extrabold tracking-[0.18em]" style={{ color: tema.redup }}>
@@ -2182,7 +2456,11 @@ function QuranPage({ playSurah, togglePlay, trackNo, playing, qari, gantiQari, c
         </aside>
       </div>
 
-      <h2 className="mt-8 text-xl font-extrabold tracking-tight text-[var(--deep)] sm:mt-12 sm:text-2xl">Semua surat</h2>
+      <h2 className="mt-8 flex items-center gap-2.5 text-xl font-extrabold tracking-tight text-[var(--deep)] sm:mt-12 sm:text-2xl">
+        <span aria-hidden="true" className="h-7 w-1.5 shrink-0 rounded-full shadow-[0_3px_10px_rgba(196,154,60,0.55)]"
+          style={{ background: "linear-gradient(180deg,#E9C46A,var(--gold))" }} />
+        Semua surat
+      </h2>
       <div className="relative mt-4">
         <Search size={17} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama surat, arti, atau nomor…" className={inputCls} />
@@ -2194,23 +2472,25 @@ function QuranPage({ playSurah, togglePlay, trackNo, playing, qari, gantiQari, c
       {list.length === 0 ? (
         <p className="mt-8 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--muted)]">Surat tidak ditemukan.</p>
       ) : (
-        <div className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid min-w-0 grid-cols-1 gap-2 min-[560px]:grid-cols-2 sm:mt-5 sm:gap-2.5 xl:grid-cols-3">
           {list.map((s) => (
             <div key={s.no}
-              className={`flex items-center gap-2 rounded-2xl border bg-[var(--surface)] p-3 transition hover:border-[var(--primary-2)] ${trackNo === s.no ? "border-[var(--primary)]" : "border-[var(--line)]"}`}>
-              <button onClick={() => setOpen(s)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <span className="flex h-10 w-10 shrink-0 rotate-45 items-center justify-center rounded-[10px] bg-[var(--soft)]">
+              className={`flex min-w-0 items-center gap-1.5 overflow-hidden rounded-[20px] border bg-[var(--surface)] p-2.5 shadow-[0_5px_18px_rgba(29,53,104,0.06)] transition hover:border-[var(--primary-2)] hover:shadow-[0_10px_26px_rgba(47,80,156,0.14)] sm:gap-2 sm:p-3 ${trackNo === s.no ? "border-[var(--primary)] ring-1 ring-[rgba(196,154,60,0.55)]" : "border-[var(--line)]"}`}>
+              <button onClick={() => setOpen(s)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3">
+                <span className="ml-1 flex h-9 w-9 shrink-0 rotate-45 items-center justify-center rounded-[9px] shadow-[inset_0_0_0_1px_rgba(196,154,60,0.5)] sm:h-10 sm:w-10 sm:rounded-[10px]"
+                  style={{ background: "linear-gradient(145deg,#FFFFFF,var(--soft))" }}>
                   <span className="-rotate-45 text-xs font-extrabold text-[var(--primary)]">{s.no}</span>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <strong className="block truncate text-[15px] text-[var(--deep)]">{s.nama}</strong>
-                  <span className="block truncate text-xs text-[var(--muted)]">{s.arti} · {s.turun} · {s.ayat} ayat</span>
+                  <strong className="block truncate text-sm text-[var(--deep)] sm:text-[15px]">{s.nama}</strong>
+                  <span className="block truncate text-[11px] text-[var(--muted)] sm:text-xs">{s.arti} · {s.turun} · {s.ayat} ayat</span>
                 </span>
-                <span dir="rtl" className="font-arabic shrink-0 text-2xl text-[var(--primary)]">{s.arab}</span>
+                <span dir="rtl" className="font-arabic min-w-0 shrink truncate text-[clamp(1.05rem,5vw,1.5rem)] leading-none text-[var(--primary)]">{s.arab}</span>
               </button>
               <button onClick={() => (playing && trackNo === s.no ? togglePlay() : playSurah(s.no))}
                 aria-label={playing && trackNo === s.no ? `Jeda audio surat ${s.nama}` : `Putar audio surat ${s.nama}`}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${playing && trackNo === s.no ? "bg-[var(--deep)] text-white" : "bg-[var(--primary)] text-white"}`}>
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full shadow-[0_6px_16px_rgba(47,80,156,0.35)] ring-1 ring-[rgba(233,196,106,0.65)] sm:h-10 sm:w-10 ${playing && trackNo === s.no ? "bg-[var(--deep)] text-white" : "text-white"}`}
+                style={playing && trackNo === s.no ? undefined : { background: "linear-gradient(135deg,#2F509C,#5176B3)" }}>
                 {playing && trackNo === s.no ? <EqBars playing height={15} /> : <Play size={16} className="ml-0.5" />}
               </button>
             </div>

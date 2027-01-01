@@ -4,16 +4,22 @@
 @tailwind utilities;
 
 :root{
-  --primary:#2F509C;--primary-2:#5176B3;--deep:#1D3568;--ink:#17233B;
-  --muted:#5B6B87;--paper:#F4F6FB;--surface:#FFFFFF;--line:#DCE4F2;
-  --soft:#E8EEF9;--gold:#C49A3C;
-  --safe-area-inset-top:env(safe-area-inset-top,0px);
-  --safe-area-inset-bottom:env(safe-area-inset-bottom,0px);
+  --primary:#2F509C;
+  --primary-2:#5176B3;
+  --deep:#1D3568;
+  --ink:#17233B;
+  --muted:#5B6B87;
+  --paper:#F4F6FB;
+  --surface:#FFFFFF;
+  --line:#DCE4F2;
+  --soft:#E8EEF9;
+  --gold:#C49A3C;
 }
 html{scroll-behavior:smooth}
 body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--paper);color:var(--ink)}
 .font-arabic{font-family:'Amiri',serif}
 ::selection{background:var(--primary);color:#fff}
+/* Animasi equalizer (EQ) pemutar audio */
 .eq{display:inline-flex;align-items:flex-end;gap:2.5px;height:18px}
 .eq span{width:3.5px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.25);transform-origin:bottom}
 .eq.playing span{animation:eqBounce .9s ease-in-out infinite}
@@ -23,17 +29,21 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--paper
 .eq.playing span:nth-child(5){animation-duration:1s;animation-delay:.3s}
 @keyframes eqBounce{0%,100%{transform:scaleY(.22)}35%{transform:scaleY(1)}65%{transform:scaleY(.45)}}
 @media (prefers-reduced-motion:reduce){.eq.playing span{animation:none;transform:scaleY(.6)}}
+/* Gelombang (waveform) pemutar Al-Quran besar */
 .wave-bar{transform-origin:center;border-radius:2px}
 .wave-playing .wave-bar{animation:waveBounce 1s ease-in-out infinite alternate}
 @keyframes waveBounce{from{transform:scaleY(.45)}to{transform:scaleY(1.15)}}
 @media (prefers-reduced-motion:reduce){.wave-playing .wave-bar{animation:none}}
+/* Pin peta lokasi Majelis Zikir */
 .pin{background:var(--primary);color:#fff;border:2px solid #fff;border-radius:999px;box-shadow:0 4px 14px rgba(29,53,104,.4);font-weight:800}
 .pin--on{background:var(--deep);outline:3px solid var(--primary-2)}
 .map-selected{border-color:var(--primary)!important;background:var(--soft)!important}
+/* Running text layar MZ TV */
 .tv-ticker{overflow:hidden}
 .tv-ticker-track{display:flex;width:max-content;animation:tvTicker 38s linear infinite}
 @keyframes tvTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.tv-ticker-track{animation:none}}
+/* Layar MZ TV gaya Android TV: slide masuk, progres slide, orb cahaya */
 .tv-slide-in{animation:tvSlideIn .65s cubic-bezier(.22,.8,.3,1) both}
 @keyframes tvSlideIn{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
 .tv-progress-bar{animation:tvProgress 8s linear forwards}
@@ -41,10 +51,21 @@ body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--paper
 .tv-orb{animation:tvOrb 10s ease-in-out infinite alternate}
 @keyframes tvOrb{from{transform:translate(0,0) scale(1)}to{transform:translate(-36px,28px) scale(1.18)}}
 @media (prefers-reduced-motion:reduce){.tv-slide-in,.tv-progress-bar,.tv-orb{animation:none}}
+/* Animasi matahari pada kartu jadwal shalat */
 .sun-halo{transform-box:fill-box;transform-origin:center;animation:sunPulse 2.6s ease-in-out infinite}
 @keyframes sunPulse{0%,100%{transform:scale(1);opacity:.38}50%{transform:scale(1.5);opacity:.16}}
 .sun-rays{transform-box:fill-box;transform-origin:center;animation:sunSpin 26s linear infinite}
 @keyframes sunSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.sun-halo,.sun-rays{animation:none}}
+/* Menu geser di HP tanpa scrollbar terlihat */
 .no-scrollbar{scrollbar-width:none;-ms-overflow-style:none}
 .no-scrollbar::-webkit-scrollbar{display:none}
+/* Efek glass pemutar & menu atas: blur + saturasi agar teks tetap terbaca */
+.glass-player{backdrop-filter:blur(22px) saturate(1.55);-webkit-backdrop-filter:blur(22px) saturate(1.55)}
+.glass-header{backdrop-filter:blur(18px) saturate(1.45);-webkit-backdrop-filter:blur(18px) saturate(1.45)}
+/* Pemutar melayang naik halus saat dibuka/diperbesar */
+.player-naik{animation:playerNaik .38s cubic-bezier(.22,.9,.3,1) both}
+@keyframes playerNaik{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.player-naik{animation:none}}
+/* Ikon menu dengan bayangan lembut senada tema biru-emas */
+.ikon-aksen{filter:drop-shadow(0 2px 3px rgba(47,80,156,.45))}
