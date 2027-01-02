@@ -28,7 +28,7 @@ const client={
  async listMzGas(){try{const r=await fetch(gasUrl()+"?action=listMZ");if(!r.ok)return{ok:false,pesan:"Data lokal bkmz.my.id dipakai.",items:[]};
   const j=await r.json();const mentah=j.data??j.mz??j.items??j;const arr=Array.isArray(mentah)?mentah:Array.isArray(mentah?.list)?mentah.list:Object.values(mentah||{});
   const ambil=(o:any,ks:string[])=>{for(const k of ks){const v=o[k];if(v!=null&&String(v).trim())return String(v).trim();}return "";};
-  const items=arr.filter((x:any)=>x&&typeof x==="object").map((o:any)=>({id:ambil(o,["id","mzId","kode"]),nama:ambil(o,["nama","name","namaMz","majelis"]),kota:ambil(o,["kota","kabupaten","city"]),wilayah:ambil(o,["wilayah","provinsi","region"]),alamat:ambil(o,["alamat","address"]),jamaah:Number(ambil(o,["jamaah"]).replace(/[^0-9]/g,""))||0,jadwal:ambil(o,["jadwal","jam"]),hari:ambil(o,["hari"])})).filter((m:any)=>m.nama);
+  const items=arr.filter((x:any)=>x&&typeof x==="object").map((o:any)=>({id:ambil(o,["id","mzId","kode"]),nama:ambil(o,["nama","name","namaMz","majelis"]),kota:ambil(o,["kota","kabupaten","city"]),wilayah:ambil(o,["wilayah","provinsi","region"]),alamat:ambil(o,["alamat","address"]),lat:ambil(o,["lat","latitude"]),lng:ambil(o,["lng","longitude"]),petaEmbed:ambil(o,["petaEmbed","peta","mapsEmbed"]),ringkasan:ambil(o,["ringkasan","deskripsi"]),jamaah:Number(ambil(o,["jamaah"]).replace(/[^0-9]/g,""))||0,jadwal:ambil(o,["jadwal","jam"]),hari:ambil(o,["hari"])})).filter((m:any)=>m.nama);
   return items.length?{ok:true,pesan:items.length+" Majelis Zikir tersinkron.",items}:{ok:false,pesan:"Data lokal bkmz.my.id dipakai.",items:[]};
  }catch{return{ok:false,pesan:"Data lokal bkmz.my.id dipakai.",items:[]};}}
 };
@@ -277,6 +277,25 @@ async function ambilJadwalKoordinat(latitude: number, longitude: number, tz: num
 }
 
 /* ---------- data ---------- */
+
+const AYAT_HARIAN: {arab:string;arti:string;sumber:string}[] = [
+ {arab:"فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ",arti:"Maka ingatlah kepada-Ku, Aku pun akan ingat kepadamu. Bersyukurlah kepada-Ku, dan janganlah kamu ingkar kepada-Ku.",sumber:"QS. Al-Baqarah: 152"},
+ {arab:"أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ",arti:"Ingatlah, hanya dengan mengingat Allah hati menjadi tenteram.",sumber:"QS. Ar-Ra'd: 28"},
+ {arab:"إِنَّ اللَّهَ مَعَ الصَّابِرِينَ",arti:"Sesungguhnya Allah bersama orang-orang yang sabar.",sumber:"QS. Al-Baqarah: 153"},
+ {arab:"وَقُل رَّبِّ زِدْنِي عِلْمًا",arti:"Dan katakanlah: Ya Tuhanku, tambahkanlah ilmu kepadaku.",sumber:"QS. Taha: 114"},
+ {arab:"فَإِنَّ مَعَ الْعُسْرِ يُسْرًا",arti:"Sesungguhnya bersama kesulitan ada kemudahan.",sumber:"QS. Asy-Syarh: 5"},
+ {arab:"وَمَن يَتَّقِ اللَّهَ يَجْعَل لَّهُ مَخْرَجًا",arti:"Barang siapa bertakwa kepada Allah, Dia akan membukakan jalan keluar baginya.",sumber:"QS. At-Talaq: 2"},
+ {arab:"إِنَّمَا الْمُؤْمِنُونَ إِخْوَةٌ",arti:"Sesungguhnya orang-orang mukmin itu bersaudara.",sumber:"QS. Al-Hujurat: 10"},
+ {arab:"وَتَعَاوَنُوا عَلَى الْبِرِّ وَالتَّقْوَىٰ",arti:"Tolong-menolonglah kamu dalam kebajikan dan takwa.",sumber:"QS. Al-Ma'idah: 2"},
+ {arab:"لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ",arti:"Malam kemuliaan itu lebih baik daripada seribu bulan.",sumber:"QS. Al-Qadr: 3"},
+ {arab:"وَقُلِ اعْمَلُوا فَسَيَرَى اللَّهُ عَمَلَكُمْ",arti:"Bekerjalah kamu, maka Allah akan melihat pekerjaanmu.",sumber:"QS. At-Taubah: 105"},
+ {arab:"إِنَّ اللَّهَ يُحِبُّ الْمُحْسِنِينَ",arti:"Sesungguhnya Allah menyukai orang-orang yang berbuat baik.",sumber:"QS. Al-Baqarah: 195"},
+ {arab:"وَمَا تَوْفِيقِي إِلَّا بِاللَّهِ",arti:"Tidak ada taufik bagiku melainkan dengan pertolongan Allah.",sumber:"QS. Hud: 88"},
+ {arab:"رَبِّ اشْرَحْ لِي صَدْرِي وَيَسِّرْ لِي أَمْرِي",arti:"Ya Tuhanku, lapangkanlah dadaku dan mudahkanlah urusanku.",sumber:"QS. Taha: 25-26"},
+ {arab:"حَسْبُنَا اللَّهُ وَنِعْمَ الْوَكِيلُ",arti:"Cukuplah Allah menjadi penolong kami dan Dia sebaik-baik pelindung.",sumber:"QS. Ali 'Imran: 173"},
+];
+const ayatHariIni = () => AYAT_HARIAN[Math.floor((Date.now() - new Date(new Date().getFullYear(),0,0).getTime()) / 86400000) % AYAT_HARIAN.length];
+
 const NDY = [
   ["Bahagia mematuhi Allah Swt", "Bahagia mematuhi Allah Swt, ingat mati dan setia pada kebenaran."],
   ["Bersyukur, rendah hati", "Bersyukur, rendah hati dan sederhana."],
@@ -287,11 +306,11 @@ const NDY = [
   ["Pembersih, bersih diri", "Pembersih, bersih diri dan bersih lingkungan."],
 ];
 
-type MZ = { id: string; nama: string; kota: string; wilayah: string; alamat?: string; jamaah: number; jadwal: string; hari: string };
+type MZ = { id: string; nama: string; kota: string; wilayah: string; alamat?: string; lat?: string; lng?: string; petaEmbed?: string; ringkasan?: string; jamaah: number; jadwal: string; hari: string };
 const MZ_LIST: MZ[] = [
   { id: "mzfk", nama: "MZFK Majelis Zikir Fadlul Khaliq", kota: "Depok", wilayah: "Jawa Barat", alamat: "Jl. Anggrek, Kav. A5-A6 RT 04-05 RW.05, Kel. Sawangan, Kec. Sawangan, Kota Depok, Jawa Barat", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
   { id: "mzdk", nama: "MZDK Majelis Zikir Darul Khaliq", kota: "Deli Serdang", wilayah: "Sumatera Utara", alamat: "Jl. Bandar Meriah, Tj. Selamat, Kec. Sunggal, Kabupaten Deli Serdang, Sumatera Utara 20351", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
-  { id: "mzmk", nama: "MZMK Mukasyafatul Khaliq", kota: "Banyuwangi", wilayah: "Jawa Timur", alamat: "Dsn. Darungan RT.01/RW.06, Tegalarum - Sempu, Banyuwangi", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mzmk", nama: "MZMK Mukasyafatul Khaliq", kota: "Banyuwangi", wilayah: "Jawa Timur", alamat: "Dsn. Darungan RT.01/RW.06, Tegalarum - Sempu, Banyuwangi", lat:"-8.3164469", lng:"114.1594314", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
   { id: "mz-iftikarul-khaliq", nama: "MZ Iftikarul Khaliq", kota: "Maros", wilayah: "Sulawesi Selatan", alamat: "Desa Moncong Loe, Moncongloe Lappara, Kec. Moncong Loe, Kabupaten Maros, Sulawesi Selatan 90562", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
   { id: "mzak", nama: "MZAK 'Atifatul Khaliq", kota: "Sleman", wilayah: "DI Yogyakarta", alamat: "Candi Dukuh, Sardonoharjo, Ngaglik, Sleman Regency, Special Region of Yogyakarta 55581", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
   { id: "mz-dumai", nama: "Majelis Zikir Dumai", kota: "Dumai", wilayah: "Riau", alamat: "Jl. Gatot Subroto No.kel, Mekar Sari, Kec. Dumai Selatan, Kota Dumai, Riau 28826", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
@@ -311,7 +330,7 @@ const MZ_LIST: MZ[] = [
   { id: "mz-karawang", nama: "MZ Karawang", kota: "Karawang", wilayah: "Jawa Barat", alamat: "Kampung Jatimulya 2, Karawang", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
   { id: "mz-suka-banjar", nama: "MZ Suka Banjar", kota: "Pesawaran", wilayah: "Lampung", alamat: "Gedong Tataan, Lampung", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
   { id: "mz-pasar-minggu", nama: "MZ Pasar Minggu", kota: "Jakarta Selatan", wilayah: "DKI Jakarta", alamat: "Jl. Muhamad Dahlan No.11, Jakarta Selatan", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
-  { id: "mz-sembulung", nama: "Majelis Zikir Sembulung", kota: "Banyuwangi", wilayah: "Jawa Timur", alamat: "Dusun Talunrejo RT.03/RW.04, Desa Sembulung, Kecamatan Cluring, Kabupaten Banyuwangi", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-sembulung", nama: "Majelis Zikir Sembulung", kota: "Banyuwangi", wilayah: "Jawa Timur", alamat: "Dusun Talunrejo RT.03/RW.04, Desa Sembulung, Kecamatan Cluring, Kabupaten Banyuwangi", lat:"-8.448729", lng:"114.2031161", jamaah: 0, jadwal: "19.30 WIB", hari: "Sabtu malam Minggu" },
   { id: "mz-bali", nama: "Majelis Zikir Bali", kota: "Bali", wilayah: "Bali", alamat: "Bali", jamaah: 0, jadwal: "19.30 WITA", hari: "Kamis malam Jumat" },
   { id: "mz-lombok", nama: "Majelis Zikir Lombok", kota: "Lombok", wilayah: "Lombok", alamat: "Lombok, Nusa Tenggara Barat", jamaah: 0, jadwal: "19.30 WITA", hari: "Kamis malam Jumat" },
 ];
@@ -623,17 +642,26 @@ export default function App() {
     const bacaHash = () => {
       setTvId(tvIdDariHash());
       if (window.location.hash.replace(/^#\/?/, "") === "tv") setPage("tv");
+      const mzIdDariHash = window.location.hash.match(/^#\/mz\/([^/]+)/)?.[1];
+      if (mzIdDariHash) { const m = mzList.find((x) => x.id === mzIdDariHash); if (m) setMzOpen(m); }
     };
+    bacaHash();
     window.addEventListener("hashchange", bacaHash);
     return () => window.removeEventListener("hashchange", bacaHash);
   }, []);
+  useEffect(() => { const id = window.location.hash.match(/^#\/mz\/([^/]+)/)?.[1];
+    if (id && !mzOpen) { const m = mzList.find((x) => x.id === id); if (m) setMzOpen(m); } }, [mzList]);
   const keluarTv = () => {
     setTvId(null);
-    if (window.location.hash.startsWith("#/tv")) window.location.hash = "";
+    if (window.location.hash.startsWith("#/tv") || window.location.hash.startsWith("#/mz")) window.location.hash = "";
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
   };
   const [mzOpen, setMzOpen] = useState<MZ | null>(null);
   const [adminOpen,setAdminOpen]=useState(false);const [adminSandi,setAdminSandi]=useState("");const [adminGas,setAdminGas]=useState("");const [adminAktif,setAdminAktif]=useState(false);
+  const [crudSheet,setCrudSheet]=useState("Galeri");const [crudAksi,setCrudAksi]=useState("tambah");const [crudBaris,setCrudBaris]=useState("");const [crudData,setCrudData]=useState('{"mzId":"mzmk","judul":"","tipe":"foto","url":"","deskripsi":""}');const [crudPesan,setCrudPesan]=useState("");
+  const kirimCrud=async()=>{try{const data=JSON.parse(crudData||"{}");
+    const r=await fetch(gasUrl(),{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({sandi:adminSandi,sheet:crudSheet,aksi:crudAksi,baris:Number(crudBaris)||0,data})});
+    const j=await r.json();setCrudPesan(j.pesan||(j.ok?"Berhasil. Muat ulang halaman.":"Gagal."));}catch(e){setCrudPesan("Gagal: periksa JSON / URL GAS / deploy ulang Code.gs terbaru.");}};
   const klikFooterRef=useRef(0);const klikTimerRef=useRef<any>(null);
   const klikBkmzFooter=()=>{klikFooterRef.current++;clearTimeout(klikTimerRef.current);klikTimerRef.current=setTimeout(()=>klikFooterRef.current=0,2500);if(klikFooterRef.current>=5){klikFooterRef.current=0;setAdminOpen(true);}};
   const [kota, setKota] = useState("Jakarta");
@@ -669,7 +697,7 @@ export default function App() {
                 ...lama,
                 kota: g.kota || lama.kota,
                 wilayah: g.wilayah || lama.wilayah,
-                alamat: (g as any).alamat || lama.alamat,
+                alamat: (g as any).alamat || lama.alamat, lat:(g as any).lat||lama.lat, lng:(g as any).lng||lama.lng, petaEmbed:(g as any).petaEmbed||lama.petaEmbed, ringkasan:(g as any).ringkasan||lama.ringkasan,
                 jamaah: g.jamaah || lama.jamaah,
                 jadwal: g.jadwal || lama.jadwal,
                 hari: g.hari || lama.hari,
@@ -680,7 +708,7 @@ export default function App() {
                 nama: g.nama,
                 kota: g.kota || "—",
                 wilayah: g.wilayah || "Lainnya",
-                alamat: (g as any).alamat || "",
+                alamat: (g as any).alamat || "", lat:(g as any).lat||"", lng:(g as any).lng||"", petaEmbed:(g as any).petaEmbed||"", ringkasan:(g as any).ringkasan||"",
                 jamaah: g.jamaah,
                 jadwal: g.jadwal || "19.30 WIB",
                 hari: g.hari || "Kamis malam Jumat",
@@ -737,7 +765,7 @@ export default function App() {
 
   const go = (p: Page) => {
     setPage(p); setMzOpen(null); setTvId(null);
-    if (window.location.hash.startsWith("#/tv")) window.location.hash = "";
+    if (window.location.hash.startsWith("#/tv") || window.location.hash.startsWith("#/mz")) window.location.hash = "";
     window.scrollTo({ top: 0 });
   };
 
@@ -990,9 +1018,9 @@ export default function App() {
         {tvMz ? (
           <MzTvScreen mz={tvMz} onExit={keluarTv} />
         ) : mzOpen ? (
-          <MzDashboard mz={mzOpen} back={() => setMzOpen(null)} go={go} />
+          <MzDashboard mz={mzOpen} back={() => {setMzOpen(null);window.location.hash="";}} go={go} />
         ) : page === "dashboard" ? (
-          <Dashboard go={go} openMz={setMzOpen} kota={kota} setKota={pilihKota} next={next}
+          <Dashboard go={go} openMz={(m:MZ)=>{setMzOpen(m);window.location.hash="#/mz/"+m.id;}} kota={kota} setKota={pilihKota} next={next}
             mzList={mzList} gasStatus={gasStatus}
             playSurah={(no) => void putarSurat(no)} deteksiLokasi={deteksiLokasi} detecting={detecting} />
         ) : page === "quran" ? (
@@ -1045,6 +1073,21 @@ export default function App() {
           <p className="mt-2 text-xs text-[var(--muted)]">API GAS tersembunyi. Kosongkan untuk memakai bawaan.</p>
           <input value={adminGas} onChange={(e)=>setAdminGas(e.target.value)} placeholder="URL GAS baru" className="mt-3 w-full rounded-xl border border-[var(--line)] px-3 py-2.5 text-sm"/>
           <button onClick={()=>{adminGas?localStorage.setItem("bkmz_gas",adminGas):localStorage.removeItem("bkmz_gas");alert("Tersimpan. Muat ulang halaman untuk sinkronisasi.");}} className="mt-3 w-full rounded-full bg-[var(--primary)] py-2.5 text-sm font-bold text-white">Simpan</button>
+          <div className="mt-5 border-t border-[var(--line)] pt-4 text-left">
+            <p className="text-sm font-extrabold text-[var(--deep)]">Edit langsung / CRUD sheet</p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <select value={crudSheet} onChange={(e)=>setCrudSheet(e.target.value)} className="rounded-xl border border-[var(--line)] px-2 py-2 text-xs">
+                {["MZ","Galeri","Fasilitas","Kepengurusan","WiridBersama","Kegiatan","JamaahShalat","Itikaf","ItikafJadwal","AFAZ"].map(x=><option key={x}>{x}</option>)}
+              </select>
+              <select value={crudAksi} onChange={(e)=>setCrudAksi(e.target.value)} className="rounded-xl border border-[var(--line)] px-2 py-2 text-xs">
+                <option value="tambah">Tambah baris</option><option value="ubah">Ubah baris</option><option value="hapus">Hapus baris</option>
+              </select>
+            </div>
+            {crudAksi!=="tambah"&&<input value={crudBaris} onChange={(e)=>setCrudBaris(e.target.value)} placeholder="Nomor baris di sheet (mis. 2)" className="mt-2 w-full rounded-xl border border-[var(--line)] px-3 py-2 text-xs"/>}
+            {crudAksi!=="hapus"&&<textarea value={crudData} onChange={(e)=>setCrudData(e.target.value)} rows={4} className="mt-2 w-full rounded-xl border border-[var(--line)] px-3 py-2 font-mono text-[11px]" />}
+            <button onClick={()=>void kirimCrud()} className="mt-2 w-full rounded-full bg-[var(--deep)] py-2.5 text-sm font-bold text-white">Kirim ke Spreadsheet</button>
+            {crudPesan&&<p className="mt-2 text-xs text-[var(--muted)]">{crudPesan}</p>}
+          </div>
         </>)}
         <button onClick={()=>setAdminOpen(false)} className="mt-2 w-full rounded-full bg-[var(--soft)] py-2.5 text-sm font-bold text-[var(--primary)]">Tutup</button>
       </div></div>)}
@@ -1231,9 +1274,9 @@ function Dashboard({ go, openMz, kota, setKota, next, playSurah, deteksiLokasi, 
           <div className="flex flex-col gap-3 sm:gap-4">
             <div className="rounded-2xl bg-white/10 p-4 backdrop-blur sm:p-5">
               <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#B9CBEC]"><Sparkles size={14} /> Ayat hari ini</p>
-              <p dir="rtl" className="font-arabic mt-2.5 text-right text-xl leading-relaxed sm:mt-3 sm:text-2xl">فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ</p>
-              <p className="mt-2 text-[13px] leading-relaxed text-[#E4ECFA] sm:text-sm">“Maka ingatlah kepada-Ku, Aku pun akan ingat kepadamu. Bersyukurlah kepada-Ku, dan janganlah kamu ingkar kepada-Ku.”</p>
-              <p className="mt-2 text-xs font-semibold text-[#B9CBEC]">QS. Al-Baqarah: 152</p>
+              <p dir="rtl" className="font-arabic mt-2.5 text-right text-xl leading-relaxed sm:mt-3 sm:text-2xl">{ayatHariIni().arab}</p>
+              <p className="mt-2 text-[13px] leading-relaxed text-[#E4ECFA] sm:text-sm">“{ayatHariIni().arti}”</p>
+              <p className="mt-2 text-xs font-semibold text-[#B9CBEC]">{ayatHariIni().sumber} · berganti otomatis tiap hari</p>
             </div>
             <div className="rounded-2xl bg-white p-4 text-[var(--ink)] sm:p-5">
               <div className="flex items-center justify-between gap-2">
@@ -1532,10 +1575,27 @@ function GrafikJamaah({ mz }: { mz: MZ }) {
     </div></section>);
 }
 
+
+function LokasiMz({ mz }: { mz: MZ }) {
+  const src = (()=>{const t=String(mz.petaEmbed||"");const m=t.match(/src=["']([^"']+)["']/);if(m)return m[1];if(t.startsWith("http"))return t;
+    const q=mz.lat&&mz.lng?`${mz.lat},${mz.lng}`:(mz.alamat||`${mz.nama} ${mz.kota}`);
+    return "https://www.google.com/maps?q="+encodeURIComponent(q)+"&output=embed";})();
+  const arah="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(mz.lat&&mz.lng?`${mz.lat},${mz.lng}`:(mz.alamat||mz.nama));
+  return (<div className="mt-5 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+    <div className="p-5 sm:p-6">
+      <p className="flex items-center gap-2 font-extrabold text-[var(--deep)]"><MapPin size={18} strokeWidth={1.8} className="text-[var(--primary)]" /> Lokasi {mz.nama}</p>
+      <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{mz.alamat||`${mz.kota}, ${mz.wilayah}`}</p>
+      {mz.ringkasan&&<p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{mz.ringkasan}</p>}
+      <a href={arah} target="_blank" rel="noopener" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white"><Navigation size={13} /> Petunjuk Arah</a>
+    </div>
+    <iframe title={`Peta ${mz.nama}`} src={src} className="h-[380px] w-full border-0" loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" />
+  </div>);
+}
+
 function GaleriMz({ mz }: { mz: MZ }) {
   const [pop, setPop] = useState<(typeof GALERI_MZ)[number] | null>(null);
   const [fotoSheet,setFotoSheet]=useState<any[]>([]);
-  useEffect(()=>{let h=true;client.ambilKonten("galeri",{mzId:mz.id}).then((r:any[])=>{if(h)setFotoSheet(r);});return()=>{h=false;};},[mz.id]);
+  useEffect(()=>{let h=true;client.ambilKonten("galeri",{mzId:mz.id}).then((r:any[])=>{if(h)setFotoSheet(r.filter((g:any)=>!String(g.url||g.foto||"").includes("GANTI_")));});return()=>{h=false;};},[mz.id]);
   const urlFoto=(v:string)=>{const t=String(v||"").trim();const m=t.match(/drive\.google\.com\/file\/d\/([\w-]+)/)||t.match(/[?&]id=([\w-]+)/);return m?`https://drive.google.com/thumbnail?id=${m[1]}&sz=w1200`:t;};
   const srcIframe=(v:string)=>{const t=String(v||"");const m=t.match(/src=["']([^"']+)["']/);return m?m[1]:t.trim();};
   return (
@@ -1553,7 +1613,7 @@ function GaleriMz({ mz }: { mz: MZ }) {
             <figcaption className="p-3.5"><strong className="block text-sm text-[var(--deep)]">{g.judul||g.label||"Galeri"}</strong>
             {g.deskripsi&&<span className="mt-0.5 block text-xs text-[var(--muted)]">{g.deskripsi}</span>}</figcaption></figure>);})}
       </div>)}
-      <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {fotoSheet.length===0 && (<div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {GALERI_MZ.map((g) => {
           const Icon = g.icon;
           return (
@@ -1571,7 +1631,7 @@ function GaleriMz({ mz }: { mz: MZ }) {
             </button>
           );
         })}
-      </div>
+      </div>)}
       {pop && <FotoPopout judul={`${pop.label} — ${mz.nama}`} sub={pop.desc} icon={pop.icon} onClose={() => setPop(null)} />}
     </div>
   );
@@ -2016,17 +2076,7 @@ function MzDashboard({ mz, back, go }: { mz: MZ; back: () => void; go: (p: Page)
           </section>
         </div>
       )}
-      {tab === "lokasi" && (
-        PETA_NAMA.includes(mz.nama) ? (
-          <div className="[&>section]:mt-5"><PetaLokasiSection /></div>
-        ) : (
-          <div className="mt-5 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6">
-            <p className="flex items-center gap-2 font-extrabold text-[var(--deep)]"><MapPin size={18} className="text-[var(--primary)]" /> Lokasi {mz.nama}</p>
-            <p className="mt-2 text-sm text-[var(--muted)]">{mz.kota}, {mz.wilayah}</p>
-            <p className="mt-1 text-sm text-[var(--muted)]">Peta lokasi Majelis Zikir ini belum tersedia.</p>
-          </div>
-        )
-      )}
+      {tab === "lokasi" && <LokasiMz mz={mz} />}
       {tab === "galeri" && <GaleriMz mz={mz} />}
       {tab === "fasilitas" && <FasilitasMz mz={mz} />}
       {tab === "pengurus" && <PengurusMz mz={mz} />}
@@ -2946,6 +2996,9 @@ function ItikafPage() {
   const persiapan = ["Niat itikaf karena Allah", "Al-Quran & buku doa/zikir", "Perlengkapan salat & sajadah", "Pakaian ganti secukupnya", "Air minum & kurma untuk sahur", "Catatan muhasabah dan target ibadah"];
   const [cek, setCek] = useState<boolean[]>(Array(persiapan.length).fill(false));
   const [jadwalSheet,setJadwalSheet]=useState<string[][]>([]);
+  const [tabelItikaf,setTabelItikaf]=useState<any[]>([]);
+  useEffect(()=>{let h=true;client.ambilKonten("itikafJadwal").then((r:any[])=>{if(h)setTabelItikaf(r);});return()=>{h=false;};},[]);
+  const urlPdf=(v:string)=>{const t=String(v||"");const m=t.match(/drive\.google\.com\/file\/d\/([\w-]+)/);return m?`https://drive.google.com/file/d/${m[1]}/preview`:t;};
   const [persiapanSheet,setPersiapanSheet]=useState<string[]>([]);
   useEffect(()=>{let h=true;client.ambilKonten("itikaf").then((rows:any[])=>{if(!h||!rows.length)return;
     const j=rows.filter(r=>r.jam||r.acara).map(r=>[String(r.jam||""),String(r.acara||r.kegiatan||"")]);
@@ -2968,9 +3021,23 @@ function ItikafPage() {
       </p>
       <section className="relative mt-5 overflow-hidden rounded-3xl bg-[var(--deep)] p-6 text-white sm:p-8">
         <div className="pointer-events-none absolute -right-8 -top-8 opacity-15"><StarMark size={200} light /></div>
-        <p dir="rtl" className="font-arabic relative text-right text-2xl leading-relaxed">لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ</p>
-        <p className="relative mt-2 text-sm text-[#D7E2F5]">“Malam kemuliaan itu lebih baik daripada seribu bulan.” — QS. Al-Qadr: 3</p>
+        <p className="relative text-xs font-bold uppercase tracking-widest text-[#B9CBEC]">Ayat pilihan hari ini</p>
+        <p dir="rtl" className="font-arabic relative mt-2 text-right text-2xl leading-relaxed">{ayatHariIni().arab}</p>
+        <p className="relative mt-2 text-sm text-[#D7E2F5]">“{ayatHariIni().arti}” — {ayatHariIni().sumber}</p>
       </section>
+      {tabelItikaf.length>0 && (<section className="mt-6">
+        <h2 className="text-lg font-extrabold text-[var(--deep)]">Jadwal Itikaf</h2>
+        <div className="mt-3 overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+          <table className="w-full min-w-[640px] text-sm"><thead><tr className="bg-[var(--soft)] text-left text-xs font-bold uppercase tracking-wide text-[var(--primary)]">
+            <th className="p-3.5">Tanggal</th><th className="p-3.5">Hari</th><th className="p-3.5">Jam</th><th className="p-3.5">Acara</th><th className="p-3.5">Lokasi</th></tr></thead>
+            <tbody className="divide-y divide-[var(--line)]">{tabelItikaf.filter((r:any)=>r.tanggal||r.acara).map((r:any,i:number)=>(
+              <tr key={i} className="text-[var(--muted)]"><td className="p-3.5">{String(r.tanggal||"").slice(0,10)}</td><td className="p-3.5">{r.hari}</td><td className="p-3.5 tabular-nums">{r.jam}</td><td className="p-3.5 font-semibold text-[var(--deep)]">{r.acara}</td><td className="p-3.5">{r.lokasi}</td></tr>))}</tbody></table>
+        </div>
+        {tabelItikaf.filter((r:any)=>r.pdf).map((r:any,i:number)=>(<div key={i} className="mt-4 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+          <p className="flex items-center justify-between gap-2 p-4 text-sm font-bold text-[var(--deep)]">{r.judulPdf||"Jadwal Itikaf (PDF)"}
+          <a href={urlPdf(r.pdf)} target="_blank" rel="noopener" className="text-xs font-bold text-[var(--primary)] underline">Buka PDF</a></p>
+          <iframe title="Jadwal Itikaf PDF" src={urlPdf(r.pdf)} className="h-[520px] w-full border-0" loading="lazy" /></div>))}
+      </section>)}
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section>
           <h2 className="text-lg font-extrabold text-[var(--deep)]">Rangkaian satu malam</h2>
@@ -3230,10 +3297,10 @@ function MzTvScreen({ mz, onExit }: { mz: MZ; onExit: () => void }) {
   const slides: { judul: string; headline: string; arab: string; icon: typeof MoonStar; baris: [string, string][] }[] = [
     {
       judul: "Ayat Hari Ini",
-      headline: "QS. Al-Baqarah: 152",
-      arab: "فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ",
+      headline: ayatHariIni().sumber,
+      arab: ayatHariIni().arab,
       icon: BookOpen,
-      baris: [["Terjemahan", "Maka ingatlah kepada-Ku, Aku pun akan ingat kepadamu. Bersyukurlah kepada-Ku, dan janganlah kamu ingkar kepada-Ku."]],
+      baris: [["Terjemahan", ayatHariIni().arti]],
     },
     {
       judul: "Wirid Bersama",
