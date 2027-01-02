@@ -6,7 +6,7 @@ import {
   Navigation, TreePine, UtensilsCrossed, Droplets, Car, User, Image as ImageIcon, Maximize2,
   Maximize, Volume2, VolumeX, Megaphone, Eye, EyeOff, MonitorPlay, Repeat,
   Sunrise, Sunset, Sun, Bell, ArrowRight, LayoutDashboard, Wallet,
-  ChevronUp, Download, Smartphone,
+  ChevronUp, Download, Smartphone, Phone, Mail, BarChart3,
 } from "lucide-react";
 import logoBkmz from "./assets/logo-bkmz.png";
 import logoMz from "./assets/logo-mz.png";
@@ -24,6 +24,7 @@ const client={
  async listSurat(){const j=await (await fetch("https://equran.id/api/v2/surat")).json();return j.data.map((s:any)=>({no:Number(s.nomor),nama:String(s.namaLatin||""),arab:String(s.nama||""),arti:String(s.arti||""),ayat:Number(s.jumlahAyat||0),turun:String(s.tempatTurun||"").toLowerCase().startsWith("mad")?"Madaniyah":"Makkiyah"}));},
  async getSurat({nomor}:{nomor:number}){const j=await (await fetch("https://equran.id/api/v2/surat/"+nomor)).json();const d=j.data||{};return {ayat:(d.ayat||[]).map((a:any)=>({arab:String(a.teksArab||""),latin:String(a.teksLatin||""),arti:String(a.teksIndonesia||"")})),audioFull:d.audioFull||{}};},
  async getJadwalLokasi(_:any):Promise<any>{throw new Error("lokal");},
+ async ambilKonten(action:string,params:Record<string,string>={}){try{const q=new URLSearchParams({action,...params});const r=await fetch(gasUrl()+"?"+q);if(!r.ok)return[];const j=await r.json();const d=j.data??j.items??j;return Array.isArray(d)?d:(d?.list??[]);}catch{return[];}},
  async listMzGas(){try{const r=await fetch(gasUrl()+"?action=listMZ");if(!r.ok)return{ok:false,pesan:"Data lokal bkmz.my.id dipakai.",items:[]};
   const j=await r.json();const mentah=j.data??j.mz??j.items??j;const arr=Array.isArray(mentah)?mentah:Array.isArray(mentah?.list)?mentah.list:Object.values(mentah||{});
   const ambil=(o:any,ks:string[])=>{for(const k of ks){const v=o[k];if(v!=null&&String(v).trim())return String(v).trim();}return "";};
@@ -311,6 +312,8 @@ const MZ_LIST: MZ[] = [
   { id: "mz-suka-banjar", nama: "MZ Suka Banjar", kota: "Pesawaran", wilayah: "Lampung", alamat: "Gedong Tataan, Lampung", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
   { id: "mz-pasar-minggu", nama: "MZ Pasar Minggu", kota: "Jakarta Selatan", wilayah: "DKI Jakarta", alamat: "Jl. Muhamad Dahlan No.11, Jakarta Selatan", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
   { id: "mz-sembulung", nama: "Majelis Zikir Sembulung", kota: "Banyuwangi", wilayah: "Jawa Timur", alamat: "Dusun Talunrejo RT.03/RW.04, Desa Sembulung, Kecamatan Cluring, Kabupaten Banyuwangi", jamaah: 0, jadwal: "19.30 WIB", hari: "Kamis malam Jumat" },
+  { id: "mz-bali", nama: "Majelis Zikir Bali", kota: "Bali", wilayah: "Bali", alamat: "Bali", jamaah: 0, jadwal: "19.30 WITA", hari: "Kamis malam Jumat" },
+  { id: "mz-lombok", nama: "Majelis Zikir Lombok", kota: "Lombok", wilayah: "Lombok", alamat: "Lombok, Nusa Tenggara Barat", jamaah: 0, jadwal: "19.30 WITA", hari: "Kamis malam Jumat" },
 ];
 
 const SURAH_RAW = `Al-Fatihah|الفاتحة|Pembukaan|7|Makkiyah
@@ -543,12 +546,12 @@ const TV = [
   { judul: "Zikir Akbar BKMZ", kat: "Zikir", jam: "19.30", durasi: "60 menit", desc: "Majelis zikir bersama seluruh Majelis Zikir, dipandu dari pusat BKMZ." },
   { judul: "Kajian Subuh: Tafsir Pilihan", kat: "Kajian", jam: "05.00", durasi: "45 menit", desc: "Pembahasan ayat pilihan dengan bahasa yang ringan untuk jamaah umum." },
   { judul: "Tahsin & Tilawah", kat: "Al-Quran", jam: "16.00", durasi: "40 menit", desc: "Perbaikan bacaan Al-Quran: makhraj, tajwid, dan tilawah bersama." },
-  { judul: "Alfaizin Menyapa", kat: "Pelatihan", jam: "20.30", durasi: "30 menit", desc: "Kabar pelatihan Alfaizin dan cerita peserta dari berbagai Majelis Zikir." },
+  { judul: "AFAZ Menyapa", kat: "Pelatihan", jam: "20.30", durasi: "30 menit", desc: "Kabar pelatihan AFAZ dan cerita peserta dari berbagai Majelis Zikir." },
   { judul: "Doa & Muhasabah Malam", kat: "Zikir", jam: "21.30", durasi: "25 menit", desc: "Penutup hari dengan doa, istigfar, dan muhasabah diri." },
   { judul: "Kabar Majelis Zikir", kat: "Berita", jam: "18.30", durasi: "20 menit", desc: "Liputan kegiatan Majelis Zikir di berbagai kota dalam sebaran BKMZ." },
 ];
 
-type Page = "dashboard" | "quran" | "doa" | "jadwal" | "kajian" | "itikaf" | "alfaizin" | "tv";
+type Page = "dashboard" | "quran" | "doa" | "jadwal" | "kajian" | "itikaf" | "afaz" | "tv";
 const MENU: { id: Page; label: string; icon: typeof Home }[] = [
   { id: "dashboard", label: "Dashboard", icon: Home },
   { id: "quran", label: "Al-Quran", icon: BookOpen },
@@ -556,7 +559,7 @@ const MENU: { id: Page; label: string; icon: typeof Home }[] = [
   { id: "jadwal", label: "Jadwal Shalat", icon: Clock3 },
   { id: "kajian", label: "Kajian", icon: ScrollText },
   { id: "itikaf", label: "Itikaf", icon: MoonStar },
-  { id: "alfaizin", label: "Alfaizin", icon: GraduationCap },
+  { id: "afaz", label: "AFAZ", icon: GraduationCap },
   { id: "tv", label: "MZ TV", icon: Tv },
 ];
 
@@ -914,8 +917,8 @@ export default function App() {
           background: "linear-gradient(180deg, rgba(255,255,255,0.97), rgba(232,238,249,0.93))",
           boxShadow: "inset 0 -2px 0 rgba(196,154,60,0.65), 0 14px 34px rgba(29,53,104,0.14)",
         }}>
-        <div className="relative mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:gap-x-4 sm:px-4 sm:py-3">
-          <button onClick={() => go("dashboard")} className="flex min-w-0 items-center gap-2.5 text-left sm:gap-3">
+        <div className="relative mx-auto flex max-w-6xl flex-nowrap items-center gap-x-2 gap-y-2 px-3 py-2.5 sm:gap-x-4 sm:px-4 sm:py-3">
+          <button onClick={() => go("dashboard")} className="flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3">
             <span className="shrink-0 rounded-2xl bg-white p-0.5 shadow-[0_6px_18px_rgba(47,80,156,0.28)] ring-1 ring-[rgba(196,154,60,0.55)]">
               <LogoBkmz className="h-10 w-10 sm:h-12 sm:w-12" />
             </span>
@@ -923,7 +926,7 @@ export default function App() {
               <span className="block text-sm font-extrabold leading-tight tracking-tight text-[var(--deep)] sm:text-base">
                 BKMZ <span aria-hidden="true" className="text-[var(--gold)]">✦</span>
               </span>
-              <span className="block text-[10px] font-semibold leading-tight text-[#40557A] sm:text-[11px]">Badan Koordinasi Majelis Zikir · Yayasan Abdul Khalik Fajduani</span>
+              <span className="block truncate text-[10px] font-semibold leading-tight text-[#40557A] sm:text-[11px]">Badan Koordinasi Majelis Zikir · Yayasan Abdul Khalik Fajduani</span>
             </span>
           </button>
           <div className="ml-auto hidden items-center gap-2 rounded-full border border-[rgba(196,154,60,0.45)] bg-[var(--soft)] px-4 py-2 text-xs font-bold text-[var(--deep)] shadow-[0_4px_14px_rgba(47,80,156,0.14)] md:flex">
@@ -932,9 +935,9 @@ export default function App() {
           {!sudahInstal && (
             <button onClick={() => (bisaInstal ? void instalSekarang() : setPanelInstal(!panelInstal))}
               aria-expanded={panelInstal}
-              className="ml-auto flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-extrabold text-white shadow-[0_8px_20px_rgba(47,80,156,0.38)] ring-1 ring-[rgba(233,196,106,0.75)] md:ml-0 sm:text-[13px]"
+              className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs sm:px-3.5 font-extrabold text-white shadow-[0_8px_20px_rgba(47,80,156,0.38)] ring-1 ring-[rgba(233,196,106,0.75)] md:ml-0 sm:text-[13px]"
               style={{ background: "linear-gradient(135deg,#2F509C,#5176B3)" }}>
-              <Download size={15} className="ikon-aksen" /> Instal Aplikasi
+              <Download size={15} className="ikon-aksen" /><span className="sm:hidden">Instal</span><span className="hidden sm:inline">Instal Aplikasi</span>
             </button>
           )}
           {panelInstal && !sudahInstal && (
@@ -1010,7 +1013,7 @@ export default function App() {
         )
         : page === "kajian" ? <KajianPage />
         : page === "itikaf" ? <ItikafPage />
-        : page === "alfaizin" ? <AlfaizinPage />
+        : page === "afaz" ? <AfazPage />
         : <TvPage />}
       </main>
 
@@ -1027,9 +1030,9 @@ export default function App() {
             <p className="mt-1">Majelis Zikir Fadlul Khaliq (MZFK)<br/>Jl. Anggrek, Kav. A5-A6 RT 04-05 RW.05<br/>Kel. Sawangan, Kec. Sawangan<br/>Kota Depok, Jawa Barat</p>
           </div>
           <div className="min-w-[200px] flex-1">
-            <p>📞 Telp: <a className="font-semibold text-[var(--primary)]" href="tel:+6281775427966">+62 817-7542-7966</a></p>
-            <p className="mt-1">✉️ Email: <a className="font-semibold text-[var(--primary)]" href="mailto:bkmz.dki@gmail.com">bkmz.dki@gmail.com</a></p>
-            <p className="mt-2">📍 MZFK, Jl. Anggrek, Kav. A5-A6, Sawangan, Depok</p>
+            <p className="flex items-center gap-2"><Phone size={14} strokeWidth={1.8} className="shrink-0 text-[var(--primary)]" /><span>Telp: <a className="font-semibold text-[var(--primary)]" href="tel:+6281775427966">+62 817-7542-7966</a></span></p>
+            <p className="mt-1.5 flex items-center gap-2"><Mail size={14} strokeWidth={1.8} className="shrink-0 text-[var(--primary)]" /><span>Email: <a className="font-semibold text-[var(--primary)]" href="mailto:bkmz.dki@gmail.com">bkmz.dki@gmail.com</a></span></p>
+            <p className="mt-1.5 flex items-start gap-2"><MapPin size={14} strokeWidth={1.8} className="mt-0.5 shrink-0 text-[var(--primary)]" /><span>MZFK, Jl. Anggrek, Kav. A5-A6, Sawangan, Depok</span></p>
           </div>
         </div>
       </footer>)}
@@ -1193,9 +1196,10 @@ function Dashboard({ go, openMz, kota, setKota, next, playSurah, deteksiLokasi, 
   const [q, setQ] = useState("");
   const [wilayah, setWilayah] = useState("Semua");
   const [tampil, setTampil] = useState(6);
-  const wilayahs = ["Semua", ...Array.from(new Set(mzList.map((m) => m.wilayah)))];
+  const URUT_WILAYAH=["Semua","DKI Jakarta","Jawa Barat","Banten","Jawa Timur","Banyuwangi","DI Yogyakarta","Lampung","Sumatera Utara","Riau","Jambi","Kalimantan Barat","Sulawesi Selatan","Bali","Lombok"];
+  const wilayahs = URUT_WILAYAH.filter(w=>w==="Semua"||mzList.some(m=>(m.wilayah+" "+m.kota+" "+(m.alamat||"")).toLowerCase().includes(w.toLowerCase())));
   const list = mzList.filter((m) =>
-    (wilayah === "Semua" || m.wilayah === wilayah) &&
+    (wilayah === "Semua" || (m.wilayah+" "+m.kota+" "+(m.alamat||"")).toLowerCase().includes(wilayah.toLowerCase())) &&
     (m.nama + m.kota + m.wilayah).toLowerCase().includes(q.toLowerCase()));
 
   return (
@@ -1211,7 +1215,7 @@ function Dashboard({ go, openMz, kota, setKota, next, playSurah, deteksiLokasi, 
             <h1 className="mt-2 text-[clamp(1.55rem,6vw,2.8rem)] font-extrabold leading-tight">Majelis Zikir,<br />satu koordinasi.</h1>
             <p className="mt-2.5 max-w-md text-[13px] leading-relaxed text-[#D7E2F5] sm:mt-3 sm:text-sm">
               Pusat layanan jamaah Majelis Zikir di bawah Yayasan Abdul Khalik Fajduani: Al-Quran, doa,
-              jadwal shalat, kajian, itikaf, pelatihan Alfaizin, dan MZ TV.
+              jadwal shalat, kajian, itikaf, pelatihan AFAZ, dan MZ TV.
             </p>
             <div className="mt-5 flex flex-wrap gap-2 sm:mt-6">
               <button onClick={() => go("quran")} className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-[var(--deep)] sm:px-5 sm:py-2.5 sm:text-sm"><BookOpen size={16} /> Baca Al-Quran</button>
@@ -1508,15 +1512,47 @@ function FotoPopout({ judul, sub, icon: Icon, onClose }: {
   );
 }
 
+
+function GrafikJamaah({ mz }: { mz: MZ }) {
+  const [data,setData]=useState<{nama:string;jumlah:number}[]>([]);
+  useEffect(()=>{let h=true;client.ambilKonten("jamaah",{mzId:mz.id}).then((rows:any[])=>{if(!h)return;
+    const r=rows[0]||{};const amb=(k:string)=>Number(String(r[k]??"").replace(/[^0-9]/g,""))||0;
+    const d=[["Subuh","subuh"],["Zuhur","zuhur"],["Asar","asar"],["Magrib","magrib"],["Isya","isya"]].map(([n,k])=>({nama:n,jumlah:amb(k)}));
+    if(d.some(x=>x.jumlah>0))setData(d);});return()=>{h=false;};},[mz.id]);
+  const tampil=data.length?data:[["Subuh",0],["Zuhur",0],["Asar",0],["Magrib",0],["Isya",0]].map(([nama,jumlah])=>({nama:nama as string,jumlah:jumlah as number}));
+  const maks=Math.max(1,...tampil.map(x=>x.jumlah));
+  return (<section className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_8px_28px_rgba(29,53,104,0.06)]">
+    <h2 className="flex items-center gap-2 font-extrabold text-[var(--deep)]"><BarChart3 size={17} strokeWidth={1.8} className="text-[var(--primary)]" /> Jumlah Jamaah Shalat Berjamaah 5 Waktu</h2>
+    <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{data.length?`Data jamaah ${mz.nama} dari pengurus (sheet JamaahShalat).`:`Data jamaah ${mz.nama} belum diisi pengurus di sheet JamaahShalat.`}</p>
+    <div className="mt-4 flex h-32 items-end gap-2">
+      {tampil.map(x=>(<div key={x.nama} className="flex flex-1 flex-col items-center gap-1.5">
+        <span className="text-xs font-extrabold tabular-nums text-[var(--primary)]">{x.jumlah||"—"}</span>
+        <span className="w-full rounded-t-lg bg-gradient-to-t from-[var(--primary)] to-[var(--primary-2)]" style={{height:`${Math.max(4,(x.jumlah/maks)*84)}px`}} />
+        <span className="text-[11px] font-bold text-[var(--muted)]">{x.nama}</span></div>))}
+    </div></section>);
+}
+
 function GaleriMz({ mz }: { mz: MZ }) {
   const [pop, setPop] = useState<(typeof GALERI_MZ)[number] | null>(null);
+  const [fotoSheet,setFotoSheet]=useState<any[]>([]);
+  useEffect(()=>{let h=true;client.ambilKonten("galeri",{mzId:mz.id}).then((r:any[])=>{if(h)setFotoSheet(r);});return()=>{h=false;};},[mz.id]);
+  const urlFoto=(v:string)=>{const t=String(v||"").trim();const m=t.match(/drive\.google\.com\/file\/d\/([\w-]+)/)||t.match(/[?&]id=([\w-]+)/);return m?`https://drive.google.com/thumbnail?id=${m[1]}&sz=w1200`:t;};
+  const srcIframe=(v:string)=>{const t=String(v||"");const m=t.match(/src=["']([^"']+)["']/);return m?m[1]:t.trim();};
   return (
     <div className="mt-5">
       <h2 className="text-lg font-extrabold text-[var(--deep)]">Galeri {mz.nama}</h2>
       <p className="mt-1 flex items-center gap-2 text-sm text-[var(--muted)]">
         <ImageIcon size={15} className="shrink-0 text-[var(--primary)]" />
-        Ketuk foto untuk memperbesar. Unggah foto PNG/gambar belum tersedia saat ini.
+        Foto PNG/JPG dan tur 360° dari sheet Galeri (kolom tipe: foto / 360). Ketuk foto untuk memperbesar.
       </p>
+      {fotoSheet.length>0 && (<div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {fotoSheet.map((g:any,i:number)=>{const is360=String(g.tipe||"").includes("360")||String(g.url||g.foto||"").includes("<iframe");
+          return (<figure key={i} className="overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
+            {is360?<iframe title={g.judul||"Tur 360"} src={srcIframe(g.url||g.foto)} className="aspect-[4/3] w-full border-0" loading="lazy" allowFullScreen />
+            :<img src={urlFoto(g.url||g.foto)} alt={g.judul||"Galeri"} loading="lazy" className="aspect-[4/3] w-full object-cover" />}
+            <figcaption className="p-3.5"><strong className="block text-sm text-[var(--deep)]">{g.judul||g.label||"Galeri"}</strong>
+            {g.deskripsi&&<span className="mt-0.5 block text-xs text-[var(--muted)]">{g.deskripsi}</span>}</figcaption></figure>);})}
+      </div>)}
       <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {GALERI_MZ.map((g) => {
           const Icon = g.icon;
@@ -1902,20 +1938,7 @@ function MzDashboard({ mz, back, go }: { mz: MZ; back: () => void; go: (p: Page)
                   </li>
                 </ul>
               </section>
-              <section className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5 shadow-[0_8px_28px_rgba(29,53,104,0.06)]">
-                <h2 className="flex items-center gap-2 font-extrabold text-[var(--deep)]">
-                  <Wallet size={17} className="text-[var(--primary)]" /> Kas & infaq
-                </h2>
-                <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-                  Ringkasan kas infaq {mz.nama} belum diisi pengurus. Setelah diisi, pemasukan dan pengeluaran bulan berjalan tampil di sini.
-                </p>
-                <div aria-hidden="true" className="mt-3 flex h-14 items-end gap-1.5">
-                  {[30, 45, 38, 55, 48, 66, 58, 74].map((hgt, i) => (
-                    <span key={i} className="flex-1 rounded-t-md bg-[var(--soft)]" style={{ height: `${hgt}%` }} />
-                  ))}
-                </div>
-                <p className="mt-1.5 text-[11px] font-semibold text-[var(--muted)]">Grafik menunggu data kas dari pengurus.</p>
-              </section>
+              <GrafikJamaah mz={mz} />
             </div>
           </div>
 
@@ -1981,7 +2004,7 @@ function MzDashboard({ mz, back, go }: { mz: MZ; back: () => void; go: (p: Page)
             <div className="mt-5 grid grid-cols-3 gap-2 border-t border-[var(--line)] pt-5 sm:grid-cols-6">
               {([
                 ["quran", "Al-Quran", BookOpen], ["doa", "Doa", HandHeart], ["jadwal", "Jadwal Shalat", Clock3],
-                ["kajian", "Kajian", ScrollText], ["itikaf", "Itikaf", MoonStar], ["alfaizin", "Alfaizin", GraduationCap],
+                ["kajian", "Kajian", ScrollText], ["itikaf", "Itikaf", MoonStar], ["afaz", "AFAZ", GraduationCap],
               ] as [Page, string, typeof BookOpen][]).map(([id, label, Icon]) => (
                 <button key={id} onClick={() => go(id)}
                   className="flex flex-col items-center gap-1.5 rounded-2xl border border-[var(--line)] px-1 py-3 text-center text-[11px] font-bold leading-tight text-[var(--deep)] transition hover:border-[var(--primary-2)] hover:bg-[var(--soft)] sm:text-xs">
@@ -2831,6 +2854,7 @@ function JadwalPage({ kota, setKota, next, jadwal, koord, deteksiLokasi, detecti
         <p className="relative mt-2 text-xs text-[#B9CBEC]">
           Hitung mundur mengikuti jam perangkat. Cocokkan zona waktu perangkat dengan wilayah yang dipilih.
         </p>
+        <p className="relative mt-2 rounded-xl bg-white/10 px-3 py-2 text-xs leading-relaxed text-[#E9C46A]">*Catatan Isya: Waktu salat Isya di setiap MZ bisa berbeda; ada yang ditunda mulai pukul 20.00 WIB dan ada yang sesuai waktu resmi Kemenag.</p>
       </section>
 
       {/* daftar komplit satu bulan */}
@@ -2873,6 +2897,7 @@ function JadwalPage({ kota, setKota, next, jadwal, koord, deteksiLokasi, detecti
           Jadwal bulanan dihitung dari koordinat {kotaAktifLabel} dengan metode Kemenag RI (Subuh 20°, Isya 18°, ihtiyat 2 menit).
           Sesuaikan dengan jadwal resmi setempat. Imsak hari ini pukul {entriHariIni["Imsak"] ?? "--:--"}.
         </p>
+        <p className="mt-2 rounded-xl bg-[var(--soft)] px-3 py-2 text-xs leading-relaxed text-[var(--deep)]">*Catatan Isya: Waktu salat Isya di setiap MZ bisa berbeda; ada yang ditunda mulai pukul 20.00 WIB dan ada yang sesuai waktu resmi Kemenag.</p>
       </section>
     </div>
   );
@@ -2920,7 +2945,13 @@ function KajianPage() {
 function ItikafPage() {
   const persiapan = ["Niat itikaf karena Allah", "Al-Quran & buku doa/zikir", "Perlengkapan salat & sajadah", "Pakaian ganti secukupnya", "Air minum & kurma untuk sahur", "Catatan muhasabah dan target ibadah"];
   const [cek, setCek] = useState<boolean[]>(Array(persiapan.length).fill(false));
-  const jadwal = [
+  const [jadwalSheet,setJadwalSheet]=useState<string[][]>([]);
+  const [persiapanSheet,setPersiapanSheet]=useState<string[]>([]);
+  useEffect(()=>{let h=true;client.ambilKonten("itikaf").then((rows:any[])=>{if(!h||!rows.length)return;
+    const j=rows.filter(r=>r.jam||r.acara).map(r=>[String(r.jam||""),String(r.acara||r.kegiatan||"")]);
+    const pr=rows.map(r=>String(r.persiapan||"")).filter(Boolean);
+    if(j.length)setJadwalSheet(j); if(pr.length)setPersiapanSheet(pr);});return()=>{h=false;};},[]);
+  const jadwal = jadwalSheet.length?jadwalSheet:[
     ["21.00", "Salat Isya & tarawih berjamaah"],
     ["22.30", "Kajian singkat & zikir bersama"],
     ["23.30", "Istirahat / tilawah pribadi"],
@@ -2959,7 +2990,7 @@ function ItikafPage() {
             <div className="h-full rounded-full bg-[var(--primary)] transition-all" style={{ width: `${(cek.filter(Boolean).length / persiapan.length) * 100}%` }} />
           </div>
           <ul className="mt-3 space-y-2">
-            {persiapan.map((p, i) => (
+            {(persiapanSheet.length?persiapanSheet:persiapan).map((p, i) => (
               <li key={p}>
                 <button onClick={() => setCek(cek.map((c, j) => (j === i ? !c : c)))}
                   className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left text-sm font-medium transition ${cek[i] ? "border-[var(--primary)] bg-[var(--soft)] text-[var(--deep)]" : "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]"}`}>
@@ -2978,22 +3009,33 @@ function ItikafPage() {
 }
 
 /* ================= ALFAIZIN ================= */
-function AlfaizinPage() {
+function AfazPage() {
   const tracks = [
-    { nama: "Alfaizin Dasar", desc: "Pondasi akidah, ibadah, dan 7 NDY untuk jamaah baru.", modul: ["Mengenal BKMZ & 7 NDY", "Tata cara wudu dan salat", "Zikir pagi dan petang", "Adab majelis ilmu"] },
-    { nama: "Alfaizin Tahsin", desc: "Memperbaiki bacaan Al-Quran dari dasar sampai lancar.", modul: ["Makhraj huruf hijaiyah", "Hukum nun sukun & tanwin", "Mad dan waqaf", "Tilawah surat pilihan"] },
-    { nama: "Alfaizin Kader", desc: "Menyiapkan penggerak dan pelayan jamaah di Majelis Zikir.", modul: ["Kepemimpinan & ketaatan", "Mengelola majelis zikir", "Melayani dan memudahkan jamaah", "Komunikasi & diskusi"] },
+    { nama: "AFAZ Dasar", desc: "Pondasi akidah, ibadah, dan 7 NDY untuk jamaah baru.", modul: ["Mengenal BKMZ & 7 NDY", "Tata cara wudu dan salat", "Zikir pagi dan petang", "Adab majelis ilmu"] },
+    { nama: "AFAZ Tahsin", desc: "Memperbaiki bacaan Al-Quran dari dasar sampai lancar.", modul: ["Makhraj huruf hijaiyah", "Hukum nun sukun & tanwin", "Mad dan waqaf", "Tilawah surat pilihan"] },
+    { nama: "AFAZ Kader", desc: "Menyiapkan penggerak dan pelayan jamaah di Majelis Zikir.", modul: ["Kepemimpinan & ketaatan", "Mengelola majelis zikir", "Melayani dan memudahkan jamaah", "Komunikasi & diskusi"] },
   ];
   const [open, setOpen] = useState(0);
+  const [pelatihan,setPelatihan]=useState<any[]>([]);
+  useEffect(()=>{let h=true;client.ambilKonten("afaz").then((r:any[])=>{if(h)setPelatihan(r);});return()=>{h=false;};},[]);
   const [done, setDone] = useState<Set<string>>(new Set());
   const toggle = (key: string) => setDone((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
   return (
     <div className="mt-6">
-      <h1 className="text-3xl font-extrabold tracking-tight text-[var(--deep)]">Alfaizin <span className="text-lg font-bold text-[var(--muted)]">(Pelatihan)</span></h1>
+      <h1 className="text-3xl font-extrabold tracking-tight text-[var(--deep)]">AFAZ <span className="text-lg font-bold text-[var(--muted)]">(Pelatihan)</span></h1>
       <p className="mt-1 max-w-2xl text-sm leading-relaxed text-[var(--muted)]">
         Program pelatihan BKMZ untuk membina jamaah Majelis Zikir: cinta ilmu, suka diskusi, dan siap berkhidmat.
         Ketuk modul yang sudah diikuti untuk menandai kemajuanmu.
       </p>
+      {pelatihan.length>0 && (<div className="mt-5 grid gap-3 sm:grid-cols-2">
+        {pelatihan.map((t:any,i:number)=>(<article key={i} className="rounded-3xl border border-[var(--line)] bg-[var(--surface)] p-5">
+          <h2 className="font-extrabold text-[var(--deep)]">{t.judul||t.nama||"Pelatihan AFAZ"}</h2>
+          {t.deskripsi&&<p className="mt-1 text-sm text-[var(--muted)]">{t.deskripsi}</p>}
+          <p className="mt-3 flex items-center gap-2 text-sm text-[var(--muted)]"><CalendarDays size={15} strokeWidth={1.8} className="text-[var(--primary)]" /> {t.jadwal||"-"}</p>
+          <p className="mt-1.5 flex items-center gap-2 text-sm text-[var(--muted)]"><MapPin size={15} strokeWidth={1.8} className="text-[var(--primary)]" /> {t.lokasi||"-"}</p>
+          {t.modul&&<p className="mt-2 text-xs leading-relaxed text-[var(--muted)]">Modul: {String(t.modul).split(/[;\n]/).filter(Boolean).join(" · ")}</p>}
+        </article>))}
+      </div>)}
       <div className="mt-5 flex flex-wrap gap-2">
         {tracks.map((t, i) => <button key={t.nama} onClick={() => setOpen(i)} className={chip(open === i)}>{t.nama}</button>)}
       </div>
