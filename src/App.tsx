@@ -1077,7 +1077,7 @@ export default function App() {
             <p className="text-sm font-extrabold text-[var(--deep)]">Edit langsung / CRUD sheet</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <select value={crudSheet} onChange={(e)=>setCrudSheet(e.target.value)} className="rounded-xl border border-[var(--line)] px-2 py-2 text-xs">
-                {["MZ","Galeri","Fasilitas","Kepengurusan","WiridBersama","Kegiatan","JamaahShalat","Itikaf","ItikafJadwal","AFAZ"].map(x=><option key={x}>{x}</option>)}
+                {["MZ","Galeri","Fasilitas","Kepengurusan","WiridBersama","Kegiatan","JamaahShalat","Itikaf","ItikafJadwal","AFAZ","Pengumuman","MzTv"].map(x=><option key={x}>{x}</option>)}
               </select>
               <select value={crudAksi} onChange={(e)=>setCrudAksi(e.target.value)} className="rounded-xl border border-[var(--line)] px-2 py-2 text-xs">
                 <option value="tambah">Tambah baris</option><option value="ubah">Ubah baris</option><option value="hapus">Hapus baris</option>
@@ -1577,16 +1577,29 @@ function GrafikJamaah({ mz }: { mz: MZ }) {
 
 
 function LokasiMz({ mz }: { mz: MZ }) {
+  const [jarak,setJarak]=useState("");
+  const deteksiJarak=()=>{if(!navigator.geolocation||!mz.lat||!mz.lng){setJarak("Koordinat MZ belum diisi di sheet.");return;}
+    setJarak("Mendeteksi posisi Anda…");
+    navigator.geolocation.getCurrentPosition((pos)=>{const R=6371,dLa=(Number(mz.lat)-pos.coords.latitude)*Math.PI/180,dLo=(Number(mz.lng)-pos.coords.longitude)*Math.PI/180;
+      const a=Math.sin(dLa/2)**2+Math.cos(pos.coords.latitude*Math.PI/180)*Math.cos(Number(mz.lat)*Math.PI/180)*Math.sin(dLo/2)**2;
+      setJarak(`Jarak dari posisi Anda: ±${(2*R*Math.asin(Math.sqrt(a))).toFixed(1).replace(".",",")} km`);},
+      ()=>setJarak("Izin lokasi ditolak browser. Aktifkan izin lokasi untuk melihat jarak."));};
   const src = (()=>{const t=String(mz.petaEmbed||"");const m=t.match(/src=["']([^"']+)["']/);if(m)return m[1];if(t.startsWith("http"))return t;
     const q=mz.lat&&mz.lng?`${mz.lat},${mz.lng}`:(mz.alamat||`${mz.nama} ${mz.kota}`);
     return "https://www.google.com/maps?q="+encodeURIComponent(q)+"&output=embed";})();
   const arah="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(mz.lat&&mz.lng?`${mz.lat},${mz.lng}`:(mz.alamat||mz.nama));
   return (<div className="mt-5 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
     <div className="p-5 sm:p-6">
-      <p className="flex items-center gap-2 font-extrabold text-[var(--deep)]"><MapPin size={18} strokeWidth={1.8} className="text-[var(--primary)]" /> Lokasi {mz.nama}</p>
+      <h2 className="text-xl font-extrabold tracking-tight text-[var(--deep)]">Peta Lokasi Majelis Zikir</h2>
+      <p className="mt-1 flex items-center gap-2 font-bold text-[var(--deep)]"><MapPin size={16} strokeWidth={1.8} className="text-[var(--primary)]" /> {mz.nama}</p>
       <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{mz.alamat||`${mz.kota}, ${mz.wilayah}`}</p>
       {mz.ringkasan&&<p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">{mz.ringkasan}</p>}
-      <a href={arah} target="_blank" rel="noopener" className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white"><Navigation size={13} /> Petunjuk Arah</a>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <a href={arah} target="_blank" rel="noopener" className="inline-flex items-center gap-1.5 rounded-full bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white"><Navigation size={13} /> Petunjuk Arah</a>
+        <button onClick={deteksiJarak} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--soft)] px-4 py-2 text-xs font-bold text-[var(--primary)]"><LocateFixed size={13} /> Deteksi Jarak Saya</button>
+        {mz.lat&&mz.lng&&<span className="text-xs font-semibold tabular-nums text-[var(--muted)]">{mz.lat}, {mz.lng}</span>}
+      </div>
+      {jarak&&<p className="mt-2 text-xs font-semibold text-[var(--primary)]">{jarak}</p>}
     </div>
     <iframe title={`Peta ${mz.nama}`} src={src} className="h-[380px] w-full border-0" loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" />
   </div>);
@@ -1768,7 +1781,12 @@ function MzDashboard({ mz, back, go }: { mz: MZ; back: () => void; go: (p: Page)
   const wirid = jadwalWirid(mz);
   const berikut = wiridBerikutnya(mz, now);
   const kajianMz = KAJIAN.find((k) => k.tempat === mz.nama) ?? KAJIAN.find((k) => k.kota === mz.kota) ?? KAJIAN[0];
-  const kegiatan = [
+  const [konten,setKonten]=useState<{wirid:any[];kegiatan:any[];pengumuman:any[];mztv:any[]}>({wirid:[],kegiatan:[],pengumuman:[],mztv:[]});
+  useEffect(()=>{let h=true;Promise.all(["wirid","kegiatan","pengumuman","mztv"].map(a=>client.ambilKonten(a,{mzId:mz.id})))
+    .then(([wirid,kegiatan,pengumuman,mztv])=>{if(h)setKonten({wirid,kegiatan,pengumuman,mztv});});return()=>{h=false;};},[mz.id]);
+  const rundownSheet=String(konten.wirid[0]?.rundown||"").split(";").map(x=>x.trim()).filter(Boolean)
+    .map(x=>{const m=x.match(/^(\d{1,2}[.:]\d{2})\s+(.*)$/);return m?[m[1],m[2]]:["",x];});
+  const kegiatan = konten.kegiatan.length?konten.kegiatan.map((k:any)=>[String(k.judul||""),String(k.jadwal||k.hari||""),String(k.jam||k.lokasi||"")]):[
     ["Wirid Bersama", wirid.map((w) => w.hari).join(" & "), `Ba'da Isya · ${mz.jadwal}`],
     ["Kajian Tafsir & Akhlak", "Pekan ke-2 & ke-4", mz.jadwal],
     ["Tahsin Al-Quran Jamaah", "Sabtu pagi", "07.00"],
@@ -1938,12 +1956,12 @@ function MzDashboard({ mz, back, go }: { mz: MZ; back: () => void; go: (p: Page)
                 <Clock3 size={13} /> {fmtSisaWirid(berikut.target.getTime() - now.getTime())}
               </span>
               <ol className="relative mt-5 space-y-2.5 border-t border-white/15 pt-4 text-sm">
-                {[
+                {(rundownSheet.length?rundownSheet:[
                   [mz.jadwal.split(" ")[0], "Pembukaan & tawasul"],
                   [menitTambah(mz.jadwal, 15), "Wirid bersama"],
                   [menitTambah(mz.jadwal, 45), "Doa & mauizhah"],
                   [menitTambah(mz.jadwal, 60), "Ramah tamah jamaah"],
-                ].map(([jam, acara]) => (
+                ]).map(([jam, acara]) => (
                   <li key={acara} className="flex items-center gap-3">
                     <span className="w-12 shrink-0 rounded-lg bg-white/10 px-1.5 py-1 text-center text-xs font-extrabold tabular-nums">{jam}</span>
                     <span className="font-medium text-[#E4ECFA]">{acara}</span>
@@ -1984,18 +2002,15 @@ function MzDashboard({ mz, back, go }: { mz: MZ; back: () => void; go: (p: Page)
                   <Megaphone size={17} className="text-[var(--primary)]" /> Pengumuman
                 </h2>
                 <ul className="mt-3 space-y-3 text-sm">
-                  <li className="flex gap-2.5">
-                    <MoonStar size={16} className="mt-0.5 shrink-0 text-[var(--gold)]" />
-                    <span className="leading-snug text-[var(--muted)]">Wirid bersama <strong className="text-[var(--deep)]">{berikut.hari}</strong>, {berikut.waktu.toLowerCase()}.</span>
-                  </li>
-                  <li className="flex gap-2.5">
-                    <ScrollText size={16} className="mt-0.5 shrink-0 text-[var(--gold)]" />
-                    <span className="leading-snug text-[var(--muted)]">Kajian: <strong className="text-[var(--deep)]">{kajianMz.judul}</strong> — {kajianMz.waktu}.</span>
-                  </li>
-                  <li className="flex gap-2.5">
-                    <Sparkles size={16} className="mt-0.5 shrink-0 text-[var(--gold)]" />
-                    <span className="leading-snug text-[var(--muted)]">Jaga kebersihan majelis dan rapikan sandal di rak yang tersedia.</span>
-                  </li>
+                  {konten.pengumuman.length?konten.pengumuman.map((pg:any,i:number)=>(
+                    <li key={i} className="flex gap-2.5"><Megaphone size={16} className="mt-0.5 shrink-0 text-[var(--gold)]" />
+                      <span className="leading-snug text-[var(--muted)]">{pg.judul&&<strong className="text-[var(--deep)]">{pg.judul} </strong>}{pg.isi||pg.deskripsi}</span></li>
+                  )):(<>
+                  <li className="flex gap-2.5"><MoonStar size={16} className="mt-0.5 shrink-0 text-[var(--gold)]" />
+                    <span className="leading-snug text-[var(--muted)]">Wirid bersama <strong className="text-[var(--deep)]">{berikut.hari}</strong>, {berikut.waktu.toLowerCase()}.</span></li>
+                  <li className="flex gap-2.5"><Sparkles size={16} className="mt-0.5 shrink-0 text-[var(--gold)]" />
+                    <span className="leading-snug text-[var(--muted)]">Jaga kebersihan majelis dan rapikan sandal di rak yang tersedia.</span></li>
+                  </>)}
                 </ul>
               </section>
               <GrafikJamaah mz={mz} />
@@ -2119,7 +2134,7 @@ function MzDashboard({ mz, back, go }: { mz: MZ; back: () => void; go: (p: Page)
           </a>
         </div>
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          {TV.slice(0, 4).map((p) => (
+          {(konten.mztv.length?konten.mztv.map((t:any)=>({judul:String(t.judul||""),jam:String(t.jam||""),desc:String(t.deskripsi||"")})):TV.slice(0, 4)).map((p) => (
             <div key={p.judul} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5">
               <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--primary)]"><Radio size={14} /> MZ TV {mz.kota} · {p.jam}</p>
               <p className="mt-2 font-extrabold text-[var(--deep)]">{p.judul}</p>
